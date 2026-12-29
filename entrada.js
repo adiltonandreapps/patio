@@ -82,7 +82,7 @@ function telaEntrar(msg) {
   moldura('<h2>Entrar</h2>' + erroE(msg) +
     '<button class="btn lg block google" data-act="google">' + GOOGLE + 'Entrar com Google</button><p class="hint">Para o dono: criar a oficina ou abrir a que já é sua.</p><div class="ou">ou</div>' +
     '<button class="btn lg block" data-act="equipe">' + ic('users') + 'Sou da equipe</button><p class="hint">Entre com o código da oficina, usuário e senha. Não precisa de Gmail.</p>' +
-    '<button class="btn block ghost" data-act="demo">' + ic('zap', 'sm') + 'Ver demonstração, sem cadastro</button>');
+    '<button class="btn block" data-act="demo">' + ic('zap', 'sm') + 'Ver demonstração, sem cadastro</button>');
 }
 function telaEquipe(msg) {
   var of = Memoria.ler('oficina');
