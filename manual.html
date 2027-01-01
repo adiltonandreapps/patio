@@ -20,8 +20,8 @@
 <h2 id="instalar">Instalar no celular</h2>
 <p>Na tela de entrada ou em <b>Minha conta</b>, toque em <b>Instalar no celular</b> e siga os passos que aparecem.</p>
 <h2 id="primeiros">Primeiros passos do dono</h2>
-<ol><li><b>Configurações › Empresa:</b> preencha os dados. Eles saem no orçamento e no cupom.</li><li><b>Configurações › Aparência:</b> ponha a sua logo e as cores.</li><li><b>Serviços e peças:</b> toque em <b>Carregar catálogo padrão</b> ou <b>Importar</b> a sua lista. Depois ajuste os preços.</li><li><b>Configurações › Pix e caixa:</b> cadastre a chave Pix para mostrar o QR Code na hora de receber.</li></ol>
-<img class="cel" src="manual/catalogo.jpg" alt="Tela: Primeiros passos do dono" loading="lazy">
+<ol><li><b>Configurações › Empresa:</b> preencha os dados. Eles saem no orçamento e no cupom.</li><li><b>Configurações › Aparência:</b> ponha a sua logo e as cores.</li><li><b>Serviços e peças:</b> toque em <b>Carregar catálogo pronto</b> e escolha <b>Oficina mecânica</b>, <b>Auto elétrica</b> ou os dois. Ou toque em <b>Importar</b> e cole a sua lista do Excel. Depois ajuste os preços.</li><li><b>Configurações › Pix e caixa:</b> cadastre a chave Pix para mostrar o QR Code na hora de receber.</li></ol>
+<img class="cel" src="manual/catalogo.jpg" alt="Tela: escolher o catálogo pronto de oficina mecânica ou de auto elétrica" loading="lazy">
 <h2 id="equipe">Cadastrar a equipe</h2>
 <ol><li>Abra <b>Configurações › Usuários</b> e toque em <b>Novo usuário</b>.</li><li>Escolha o perfil: Gerente, Atendente / Caixa ou Mecânico.</li><li>Crie uma senha provisória e salve.</li><li>Toque em <b>Enviar pelo WhatsApp</b>. A pessoa abre o link, entra e cria a senha dela.</li></ol><p>Alguém saiu da oficina? Abra o usuário e marque <b>Inativo</b>: os aparelhos dele são desconectados na hora.</p>
 <img class="cel" src="manual/acesso.jpg" alt="Tela: Cadastrar a equipe" loading="lazy">
@@ -39,8 +39,17 @@
 <h2 id="cancelar">Cancelar uma OS já entregue</h2>
 <p>Só gerente ou administrador. Abra a OS, toque em <b>Cancelar e estornar</b> e escreva o motivo. As peças voltam para o estoque e o pagamento é estornado. Se foi em dinheiro e o caixa daquele dia já fechou, a devolução sai do caixa de hoje.</p>
 <h2 id="estoque">Cuidar do estoque</h2>
-<p>O estoque baixa sozinho quando a OS é finalizada. Comprou peças? Abra <b>Estoque</b> e toque em <b>Entrada</b>. Contou a prateleira? Toque em <b>Ajustar</b> e escreva a quantidade certa. O aviso de <b>Repor</b> usa o estoque mínimo de cada peça.</p>
-<img class="cel" src="manual/estoque.jpg" alt="Tela: Cuidar do estoque" loading="lazy">
+<p>O estoque baixa sozinho quando a OS é finalizada. Contou a prateleira? Toque em <b>Ajustar</b> ao lado da peça e escreva a quantidade certa. O aviso de <b>Repor</b> usa o estoque mínimo de cada peça.</p>
+<img class="cel" src="manual/estoque.jpg" alt="Tela: Estoque com os botões Entrada por nota e Entrada sem nota" loading="lazy">
+<h3>Entrada pela nota fiscal de compra</h3>
+<p>O fornecedor é obrigado a mandar o arquivo <b>XML</b> da nota, geralmente por e-mail ou WhatsApp. Com ele, todas as peças entram de uma vez, com o custo certo.</p>
+<ol><li>Salve o arquivo XML no celular ou no computador (é o que termina em <b>.xml</b>, não o PDF).</li><li>Abra <b>Estoque</b> e toque em <b>Entrada por nota</b>.</li><li>Toque em <b>Escolher arquivo XML</b> e escolha o arquivo da nota.</li><li>Confira cada item. O Pátio já liga cada peça ao produto do estoque pelo código do fornecedor, pelo código de barras ou pelo nome. O que aparecer em laranja, confira. O que não existir vira <b>produto novo</b>, com o preço de venda calculado pela margem.</li><li>Comprou em caixa? Em <b>Cada CX tem</b>, informe quantas unidades vêm na caixa. O estoque entra em unidades.</li><li>Toque em <b>Dar entrada</b>.</li></ol>
+<p>O fornecedor é cadastrado sozinho. O custo de cada peça já inclui frete, IPI e ST e tira o desconto, como está na nota. Na próxima nota do mesmo fornecedor, as peças são achadas sozinhas. <b>A mesma nota nunca entra duas vezes:</b> o Pátio avisa.</p>
+<p><b>Nota em papel:</b> o código de barras do papel (DANFE) traz só o número da nota, não as peças. Use <b>Ler código</b> para saber se a nota já deu entrada e para conferir se o XML escolhido é o dela.</p>
+<img class="cel" src="manual/nota-escolher.jpg" alt="Tela: Entrada por nota fiscal, escolher o arquivo XML" loading="lazy">
+<img class="cel" src="manual/nota-conferir.jpg" alt="Tela: conferir os itens da nota antes de dar entrada" loading="lazy">
+<h3>Entrada sem nota</h3>
+<p>Comprou sem nota? Toque em <b>Entrada sem nota</b>, procure a peça pelo nome ou código e informe a quantidade e o custo. Também dá pelo botão <b>Entrada</b> ao lado de cada peça.</p>
 <h2 id="financeiro">Contas a receber</h2>
 <p>Vendas a prazo aparecem em <b>Financeiro › Contas a receber</b>. O botão do WhatsApp manda o lembrete da parcela. Quando o cliente pagar, toque em <b>Receber</b>.</p>
 <img src="manual/financeiro.jpg" alt="Tela: Contas a receber" loading="lazy">

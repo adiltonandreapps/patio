@@ -31,7 +31,7 @@ var Core = (function () {
     CLIENTES: ['id_cliente', 'tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'status', 'criado_em', 'atualizado_em', 'inscricao_estadual', 'data_nascimento'],
     VEICULOS: ['id_veiculo', 'id_cliente', 'placa', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'cor', 'combustivel', 'km_atual', 'chassi', 'renavam', 'observacoes', 'status', 'criado_em', 'atualizado_em'],
     SERVICOS: ['id_servico', 'codigo', 'nome', 'id_categoria', 'descricao', 'valor_mao_obra', 'tempo_estimado_min', 'status', 'criado_em', 'codigo_servico_municipal', 'aliquota_iss', 'atualizado_em'],
-    PRODUTOS: ['id_produto', 'codigo_interno', 'codigo_barras', 'nome', 'descricao', 'id_categoria', 'fabricante', 'id_fornecedor_padrao', 'custo_aquisicao', 'preco_venda', 'margem_lucro_pct', 'estoque_atual', 'estoque_minimo', 'localizacao', 'unidade_medida', 'status', 'criado_em', 'ncm', 'cest', 'cfop', 'origem', 'csosn', 'atualizado_em'],
+    PRODUTOS: ['id_produto', 'codigo_interno', 'codigo_barras', 'nome', 'descricao', 'id_categoria', 'fabricante', 'id_fornecedor_padrao', 'custo_aquisicao', 'preco_venda', 'margem_lucro_pct', 'estoque_atual', 'estoque_minimo', 'localizacao', 'unidade_medida', 'status', 'criado_em', 'ncm', 'cest', 'cfop', 'origem', 'csosn', 'atualizado_em', 'codigos_fornecedor'],
     FORNECEDORES: ['id_fornecedor', 'razao_social', 'nome_fantasia', 'cnpj_cpf', 'inscricao_estadual', 'telefone', 'whatsapp', 'email', 'endereco_completo', 'contato_responsavel', 'status', 'criado_em', 'atualizado_em'],
     ESTOQUE: ['id_estoque', 'id_produto', 'saldo_anterior', 'saldo_atual', 'valor_medio_custo', 'ultima_movimentacao_em'],
     MOVIMENTACOES_ESTOQUE: ['id_movimentacao', 'id_produto', 'tipo', 'quantidade', 'custo_unitario', 'id_origem', 'id_usuario', 'motivo', 'data_hora', 'saldo_apos', 'nome_usuario'],
@@ -59,7 +59,7 @@ var Core = (function () {
     ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo'
   };
 
-  var VERSAO = '2.0'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.1'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
@@ -77,7 +77,7 @@ var Core = (function () {
     ADMIN: 'Administrador',
     GERENTE: 'Gerente',
     ATENDENTE: 'Atendente / Caixa',
-    MECANICO: 'Mecânico'
+    MECANICO: 'Mecânico / eletricista'
   };
   // Matriz padrão (usada quando a aba PERMISSOES não tem linhas para o perfil)
   var MATRIZ_PADRAO = {
@@ -1227,22 +1227,82 @@ var Core = (function () {
       ['GAS-R134', 'Gás refrigerante R134a (carga)', 'UN', 60, 120, 2, '29034500', 'OUTROS', '']
     ]
   };
+  /* Auto elétrica: serviços e peças comuns (preços sugeridos; NCM a conferir com o contador). */
+  var CATALOGO_ELETRICA = {
+    servicos: [
+      ['ELE-0001', 'Diagnóstico elétrico completo', 120, 60, 'ELETRICA'],
+      ['ELE-0002', 'Teste de bateria e do sistema de carga', 40, 20, 'ELETRICA'],
+      ['ELE-0003', 'Revisão de alternador', 180, 120, 'ELETRICA'],
+      ['ELE-0004', 'Revisão de motor de arranque', 180, 120, 'ELETRICA'],
+      ['ELE-0005', 'Troca de escovas do alternador', 90, 60, 'ELETRICA'],
+      ['ELE-0006', 'Troca de regulador de voltagem', 80, 45, 'ELETRICA'],
+      ['ELE-0007', 'Troca do automático do motor de partida', 90, 60, 'ELETRICA'],
+      ['ELE-0008', 'Troca de bateria (com teste)', 30, 15, 'ELETRICA'],
+      ['ELE-0009', 'Reparo em chicote elétrico (hora)', 100, 60, 'ELETRICA'],
+      ['ELE-0010', 'Instalação de farol auxiliar ou de milha', 120, 60, 'ELETRICA'],
+      ['ELE-0011', 'Instalação de lâmpadas de LED', 60, 30, 'ELETRICA'],
+      ['ELE-0012', 'Regulagem de faróis', 40, 20, 'ELETRICA'],
+      ['ELE-0013', 'Reparo de vidro elétrico', 150, 90, 'ELETRICA'],
+      ['ELE-0014', 'Reparo de trava elétrica', 120, 60, 'ELETRICA'],
+      ['ELE-0015', 'Reparo de ventoinha do radiador', 120, 60, 'ELETRICA'],
+      ['ELE-0016', 'Reparo no painel de instrumentos', 200, 120, 'ELETRICA'],
+      ['ELE-0017', 'Diagnóstico de injeção eletrônica (scanner)', 100, 30, 'INJECAO'],
+      ['ELE-0018', 'Limpeza de bicos injetores', 150, 90, 'INJECAO'],
+      ['ELE-0019', 'Instalação de alarme', 180, 120, 'SOM'],
+      ['ELE-0020', 'Instalação de som ou central multimídia', 150, 90, 'SOM'],
+      ['ELE-0021', 'Instalação de câmera de ré', 150, 90, 'SOM'],
+      ['ELE-0022', 'Hora técnica de eletricista', 100, 60, 'ELETRICA']
+    ],
+    produtos: [
+      ['BAT-45', 'Bateria 45Ah', 'UN', 320, 499, 1, '85071000', 'ELETRICA', ''],
+      ['BAT-60', 'Bateria 60Ah', 'UN', 380, 590, 1, '85071000', 'ELETRICA', ''],
+      ['BAT-70', 'Bateria 70Ah', 'UN', 450, 690, 1, '85071000', 'ELETRICA', ''],
+      ['ESC-ALT', 'Escova do alternador (jogo)', 'JG', 18, 45, 4, '85119000', 'ELETRICA', ''],
+      ['REG-VOLT', 'Regulador de voltagem 12V', 'UN', 45, 95, 2, '85119000', 'ELETRICA', ''],
+      ['RET-ALT', 'Ponte retificadora do alternador', 'UN', 60, 130, 2, '85119000', 'ELETRICA', ''],
+      ['ROL-ALT', 'Rolamento do alternador', 'UN', 18, 45, 4, '84821010', 'ELETRICA', ''],
+      ['AUT-PART', 'Automático do motor de partida', 'UN', 65, 140, 2, '85119000', 'ELETRICA', ''],
+      ['BEN-PART', 'Bendix do motor de partida', 'UN', 55, 120, 2, '85119000', 'ELETRICA', ''],
+      ['BOB-IGN', 'Bobina de ignição', 'UN', 150, 290, 1, '85113020', 'ELETRICA', ''],
+      ['SEN-TEMP', 'Sensor de temperatura', 'UN', 35, 80, 2, '90251990', 'ELETRICA', ''],
+      ['REL-4T', 'Relé auxiliar 12V 4 terminais', 'UN', 9, 25, 10, '85364900', 'ELETRICA', ''],
+      ['FUS-KIT', 'Fusíveis de lâmina (kit sortido)', 'KIT', 12, 30, 3, '85361000', 'ELETRICA', ''],
+      ['LAM-H4', 'Lâmpada H4 12V 60/55W', 'UN', 18, 39, 6, '85392110', 'ELETRICA', ''],
+      ['LAM-H7', 'Lâmpada H7 12V 55W', 'UN', 18, 39, 6, '85392110', 'ELETRICA', ''],
+      ['LED-H4', 'Lâmpada de LED H4 (par)', 'PAR', 60, 140, 2, '85395000', 'ELETRICA', ''],
+      ['FIO-15', 'Fio automotivo 1,5 mm', 'M', 1.2, 3, 50, '85444200', 'ELETRICA', ''],
+      ['FIO-25', 'Fio automotivo 2,5 mm', 'M', 1.8, 4.5, 50, '85444200', 'ELETRICA', ''],
+      ['TER-KIT', 'Terminais elétricos (kit)', 'KIT', 15, 35, 3, '85369090', 'ELETRICA', ''],
+      ['TER-BAT', 'Terminal de bateria (par)', 'PAR', 12, 30, 4, '85369090', 'ELETRICA', ''],
+      ['FIT-ISO', 'Fita isolante 20 m', 'UN', 5, 12, 10, '39199090', 'ELETRICA', ''],
+      ['MAQ-VID', 'Máquina de vidro elétrico', 'UN', 130, 260, 1, '85013100', 'ELETRICA', ''],
+      ['ATU-TRAVA', 'Atuador de trava elétrica', 'UN', 35, 85, 2, '85013100', 'ELETRICA', ''],
+      ['ALARME', 'Alarme automotivo', 'UN', 140, 280, 1, '85311090', 'ACESSORIOS', ''],
+      ['CAM-RE', 'Câmera de ré', 'UN', 70, 160, 1, '85258929', 'ACESSORIOS', '']
+    ]
+  };
   function chaveNome(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
 
-  function carregarCatalogoPadrao(ctx) {
+  /* d.ramo: MECANICA (padrão), ELETRICA (auto elétrica) ou AMBOS. */
+  function carregarCatalogoPadrao(ctx, d) {
     ctx.exige('PRODUTOS', 'CRIAR');
+    var ramo = d && d.ramo ? String(d.ramo) : 'MECANICA';
+    if (['MECANICA', 'ELETRICA', 'AMBOS'].indexOf(ramo) < 0) throw Erro('Ramo inválido.');
+    var listas = ramo === 'ELETRICA' ? [CATALOGO_ELETRICA] : ramo === 'AMBOS' ? [CATALOGO_PADRAO, CATALOGO_ELETRICA] : [CATALOGO_PADRAO];
+    var cat = { servicos: [], produtos: [] };
+    listas.forEach(function (l) { cat.servicos = cat.servicos.concat(l.servicos); cat.produtos = cat.produtos.concat(l.produtos); });
     var store = ctx.store, agora = store.now(), ns = 0, np = 0;
     var srvAtuais = store.all('SERVICOS'), prdAtuais = store.all('PRODUTOS');
     var temS = function (c, n) { return srvAtuais.some(function (s) { return String(s.codigo) === c || chaveNome(s.nome) === chaveNome(n); }); };
     var temP = function (c, n) { return prdAtuais.some(function (p) { return String(p.codigo_interno) === c || chaveNome(p.nome) === chaveNome(n); }); };
     var novosS = [], novosP = [];
-    CATALOGO_PADRAO.servicos.forEach(function (s) {
-      if (temS(s[0], s[1])) return;
+    cat.servicos.forEach(function (s) {
+      if (temS(s[0], s[1]) || novosS.some(function (x) { return x.codigo === s[0] || chaveNome(x.nome) === chaveNome(s[1]); })) return;
       novosS.push({ id_servico: novoId(store, 'SERVICOS'), codigo: s[0], nome: s[1], valor_mao_obra: s[2], tempo_estimado_min: s[3], id_categoria: s[4], descricao: '', status: 'ATIVO', criado_em: agora, atualizado_em: agora, codigo_servico_municipal: '1401', aliquota_iss: '' });
       ns++;
     });
-    CATALOGO_PADRAO.produtos.forEach(function (p) {
-      if (temP(p[0], p[1])) return;
+    cat.produtos.forEach(function (p) {
+      if (temP(p[0], p[1]) || novosP.some(function (x) { return x.codigo_interno === p[0] || chaveNome(x.nome) === chaveNome(p[1]); })) return;
       novosP.push({ id_produto: novoId(store, 'PRODUTOS'), codigo_interno: p[0], codigo_barras: '', nome: p[1], descricao: '', id_categoria: p[7], fabricante: p[8], id_fornecedor_padrao: '', custo_aquisicao: p[3], preco_venda: p[4], margem_lucro_pct: r2((p[4] - p[3]) / p[3] * 100), estoque_atual: 0, estoque_minimo: p[5], localizacao: '', unidade_medida: p[2], status: 'ATIVO', criado_em: agora, atualizado_em: agora, ncm: p[6], cest: '', cfop: '5102', origem: '0', csosn: '102' });
       np++;
     });
@@ -1282,6 +1342,112 @@ var Core = (function () {
     return { importados: ok, pulados: pulados, erros: erros };
   }
 
+
+  /* ================================================================
+   * ENTRADA DE ESTOQUE PELA NOTA FISCAL DE COMPRA (XML da NF-e)
+   * O aparelho lê o XML e manda os itens já conferidos pela pessoa.
+   * Aqui tudo é validado antes de gravar: se algo estiver errado,
+   * nada entra. A mesma nota não entra duas vezes (id_origem NFE:chave).
+   * ================================================================ */
+  function origemNota(chave) { return 'NFE:' + chave; }
+  function notaLancada(store, chave) {
+    var o = origemNota(chave);
+    return store.all('MOVIMENTACOES_ESTOQUE').filter(function (m) { return String(m.id_origem) === o; })[0] || null;
+  }
+  function gtinValido(c) {
+    c = digits(c);
+    if ([8, 12, 13, 14].indexOf(c.length) < 0 || /^0+$/.test(c)) return false;
+    var soma = 0, n = c.length;
+    for (var i = 0; i < n - 1; i++) soma += Number(c[n - 2 - i]) * (i % 2 === 0 ? 3 : 1);
+    return (10 - soma % 10) % 10 === Number(c[n - 1]);
+  }
+  function verificarNota(ctx, d) {
+    ctx.exige('ESTOQUE', 'LER');
+    var chave = digits(d.chave);
+    if (chave.length !== 44) throw Erro('A chave da nota tem 44 números.');
+    var m = notaLancada(ctx.store, chave);
+    return { chave: chave, lancada: !!m, quando: m ? m.data_hora : '', por: m ? m.nome_usuario : '' };
+  }
+  function entradaNota(ctx, d) {
+    ctx.exige('ESTOQUE', 'ATUALIZAR');
+    var store = ctx.store, agora = store.now();
+    var chave = digits(d.chave);
+    if (chave.length !== 44) throw Erro('A chave da nota tem 44 números. Confira o arquivo XML.');
+    var ja = notaLancada(store, chave);
+    if (ja) throw Erro('Esta nota já deu entrada no estoque em ' + String(ja.data_hora).slice(0, 10).split('-').reverse().join('/') + (ja.nome_usuario ? ', por ' + ja.nome_usuario : '') + '.');
+    var f = d.fornecedor || {}, cnpj = digits(f.cnpj);
+    if (cnpj.length !== 14 && cnpj.length !== 11) throw Erro('O CNPJ do fornecedor não veio na nota.');
+    var itens = Array.isArray(d.itens) ? d.itens : [];
+    if (!itens.length) throw Erro('A nota não tem itens.');
+    if (itens.length > 300) throw Erro('A nota tem itens demais (máximo 300).');
+    var numero = str(d.numero, 20);
+    var produtos = store.all('PRODUTOS');
+
+    // 1) confere tudo antes de gravar qualquer coisa
+    var plano = itens.map(function (it, i) {
+      var n = i + 1, nome = str(it.nome, 120) || 'Item ' + n;
+      var qNota = num(it.qtd_nota), fator = num(it.fator) || 1;
+      if (!(qNota > 0)) throw Erro('Item ' + n + ' (' + nome + '): quantidade inválida.');
+      if (!(fator > 0) || fator > 10000) throw Erro('Item ' + n + ' (' + nome + '): o fator de conversão precisa ser maior que zero.');
+      var qtd = Math.round(qNota * fator * 1000) / 1000, total = r2(Math.max(0, num(it.custo_total)));
+      if (it.acao === 'IGNORAR') return { ignorar: true };
+      var p = { n: n, nome: nome, qtd: qtd, custo: qtd > 0 ? Math.round(total / qtd * 10000) / 10000 : 0, cod: str(it.cod, 60), ean: gtinValido(it.ean) ? digits(it.ean) : '' };
+      if (it.acao === 'VINCULAR') {
+        p.prod = produtos.filter(function (x) { return x.id_produto === it.id_produto; })[0];
+        if (!p.prod) throw Erro('Item ' + n + ' (' + nome + '): o produto escolhido não existe mais. Escolha outro.');
+      } else if (it.acao === 'NOVO') {
+        ctx.exige('PRODUTOS', 'CRIAR');
+        var preco = r2(num(it.preco_venda));
+        if (!(preco > 0)) throw Erro('Item ' + n + ' (' + nome + '): informe o preço de venda.');
+        p.novo = { preco: preco, unidade: (str(it.unidade, 6) || 'UN').toUpperCase(), ncm: digits(it.ncm).slice(0, 8), cest: digits(it.cest).slice(0, 7), categoria: str(it.id_categoria, 40) || 'PECAS', minimo: Math.max(0, num(it.estoque_minimo)) };
+      } else throw Erro('Item ' + n + ' (' + nome + '): escolha se é um produto novo ou qual produto do estoque.');
+      return p;
+    }).filter(function (p) { return !p.ignorar; });
+    if (!plano.length) throw Erro('Nenhum item para dar entrada.');
+
+    // 2) fornecedor: acha pelo CNPJ ou cadastra
+    var forn = store.all('FORNECEDORES').filter(function (x) { return digits(x.cnpj_cpf) === cnpj; })[0], fornNovo = false;
+    if (!forn) {
+      forn = store.insert('FORNECEDORES', { id_fornecedor: novoId(store, 'FORNECEDORES'), razao_social: str(f.razao, 120) || 'Fornecedor ' + cnpj, nome_fantasia: str(f.fantasia, 120), cnpj_cpf: cnpj,
+        inscricao_estadual: str(f.ie, 20), telefone: digits(f.telefone).slice(0, 13), whatsapp: '', email: str(f.email, 120), endereco_completo: str(f.endereco, 300), contato_responsavel: '', status: 'ATIVO', criado_em: agora, atualizado_em: agora });
+      fornNovo = true;
+    }
+
+    // 3) produtos novos e vínculos
+    var codigoLivre = function (c) { return !!c && !store.all('PRODUTOS').some(function (x) { return String(x.codigo_interno) === c; }); };
+    var marca = function (lista, cod) { var k = cnpj + ':' + cod; var l = String(lista || '').split(';').filter(Boolean); if (cod && l.indexOf(k) < 0) l.push(k); return l.join(';').slice(0, 2000); };
+    var criados = 0;
+    plano.forEach(function (p) {
+      if (p.novo) {
+        var cod = codigoLivre(p.cod) ? p.cod : (p.cod ? cnpj.slice(0, 8) + '-' + p.cod : '');
+        p.prod = store.insert('PRODUTOS', { id_produto: novoId(store, 'PRODUTOS'), codigo_interno: str(cod, 40), codigo_barras: p.ean, nome: p.nome, descricao: '', id_categoria: p.novo.categoria, fabricante: '', id_fornecedor_padrao: forn.id_fornecedor,
+          custo_aquisicao: r2(p.custo), preco_venda: p.novo.preco, margem_lucro_pct: p.custo > 0 ? r2((p.novo.preco - p.custo) / p.custo * 100) : '', estoque_atual: 0, estoque_minimo: p.novo.minimo, localizacao: '', unidade_medida: p.novo.unidade,
+          status: 'ATIVO', criado_em: agora, atualizado_em: agora, ncm: p.novo.ncm, cest: p.novo.cest, cfop: '5102', origem: '0', csosn: '102', codigos_fornecedor: marca('', p.cod) });
+        criados++;
+      } else {
+        var patch = { codigos_fornecedor: marca(p.prod.codigos_fornecedor, p.cod), atualizado_em: agora };
+        if (!p.prod.id_fornecedor_padrao) patch.id_fornecedor_padrao = forn.id_fornecedor;
+        if (!digits(p.prod.codigo_barras) && p.ean) patch.codigo_barras = p.ean;
+        if (p.prod.status === 'INATIVO') patch.status = 'ATIVO';
+        store.update('PRODUTOS', p.prod.id_produto, patch);
+      }
+    });
+
+    // 4) entrada no estoque, com o custo real de cada item
+    var motivo = 'NF ' + (numero || chave.slice(25, 34).replace(/^0+/, '')) + ' · ' + (str(f.fantasia, 60) || str(f.razao, 60) || cnpj);
+    var total = 0;
+    plano.forEach(function (p) {
+      if (!(p.qtd > 0)) return;
+      movimentar(ctx, { id_produto: p.prod.id_produto, tipo: 'ENTRADA', quantidade: p.qtd, custo_unitario: p.custo, id_origem: origemNota(chave), motivo: motivo }, true);
+      total += p.qtd * p.custo;
+    });
+    ctx.log('ESTOQUE', 'ENTRADA_NOTA', motivo + ': ' + plano.length + ' item(ns), ' + criados + ' produto(s) novo(s), total ' + r2(total).toFixed(2) + ' · chave ' + chave);
+    var ids = plano.map(function (p) { return p.prod.id_produto; });
+    var finais = store.all('PRODUTOS').filter(function (x) { return ids.indexOf(x.id_produto) >= 0; });
+    return { chave: chave, itens: plano.length, criados: criados, fornecedor: byId(store, 'FORNECEDORES', forn.id_fornecedor), fornecedor_novo: fornNovo,
+      total: r2(total), produtos: veCusto(ctx) ? finais : semCampos(finais, CUSTO) };
+  }
+
   /* ================================================================
    * DESPACHO DE AÇÕES
    * ================================================================ */
@@ -1292,6 +1458,8 @@ var Core = (function () {
     'cadastro.salvar': { fn: salvarCadastro },
     'cadastro.status': { fn: statusCadastro },
     'estoque.movimentar': { fn: function (ctx, d) { return movimentar(ctx, d, false); } },
+    'estoque.nota': { fn: entradaNota },
+    'estoque.nota.verificar': { ro: true, fn: verificarNota },
     'orc.obter': { ro: true, fn: obterOrcamento },
     'orc.salvar': { fn: salvarOrcamento },
     'orc.status': { fn: statusOrcamento },
@@ -1324,7 +1492,7 @@ var Core = (function () {
   function isReadOnly(action) { return !!(ACOES_API[action] && ACOES_API[action].ro); }
 
   return {
-    VERSAO: VERSAO, marca: marca, pix: { payload: pixPayload, validar: pixValidar, chave: pixChave, crc16: crc16 }, CATALOGO_PADRAO: CATALOGO_PADRAO,
+    VERSAO: VERSAO, marca: marca, pix: { payload: pixPayload, validar: pixValidar, chave: pixChave, crc16: crc16 }, CATALOGO_PADRAO: CATALOGO_PADRAO, CATALOGO_ELETRICA: CATALOGO_ELETRICA,
     SCHEMA: SCHEMA, PK: PK, PERFIS: PERFIS, RECURSOS: RECURSOS, ACOES: ACOES, FORMAS: FORMAS,
     handle: handle, isReadOnly: isReadOnly, existe: function (a) { return Object.prototype.hasOwnProperty.call(ACOES_API, a); },
     podeVer: function (store, user, recurso) { return new Ctx(store, user).pode(recurso, 'LER'); }, Ctx: Ctx, Erro: Erro, validarSenha: validarSenha,

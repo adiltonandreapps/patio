@@ -1036,7 +1036,7 @@ var ORIGENS = [['0', '0 · Nacional'], ['1', '1 · Estrangeira (importação dir
 var CSOSNS = [['102', '102 · Simples sem crédito'], ['101', '101 · Simples com crédito'], ['103', '103 · Isenção (faixa)'], ['300', '300 · Imune'], ['400', '400 · Não tributada'], ['500', '500 · ICMS cobrado por ST'], ['900', '900 · Outros']];
 function camposProduto(novo) {
   var forn = [['', '—']].concat(S.d.fornecedores.filter(function (f) { return f.status !== 'INATIVO'; }).map(function (f) { return [f.id_fornecedor, f.nome_fantasia || f.razao_social]; }));
-  var cats = [['PECAS', 'Peças'], ['LUBRIFICANTES', 'Lubrificantes'], ['ACESSORIOS', 'Acessórios'], ['PNEUS', 'Pneus'], ['OUTROS', 'Outros']].concat(S.d.categorias.filter(function (c) { return c.tipo === 'PRODUTO'; }).map(function (c) { return [c.id_categoria, c.nome]; }));
+  var cats = [['PECAS', 'Peças'], ['ELETRICA', 'Peças elétricas'], ['LUBRIFICANTES', 'Lubrificantes'], ['ACESSORIOS', 'Acessórios'], ['PNEUS', 'Pneus'], ['OUTROS', 'Outros']].concat(S.d.categorias.filter(function (c) { return c.tipo === 'PRODUTO'; }).map(function (c) { return [c.id_categoria, c.nome]; }));
   return [
     { t: 'sec', l: 'Produto' },
     { k: 'nome', l: 'Descrição do produto', req: 1, c: 'c6', max: 120 },
@@ -1087,7 +1087,7 @@ var CAMPOS_SERVICO = [
   { k: 'codigo', l: 'Código', c: 'c2', ph: 'automático' },
   { k: 'valor_mao_obra', l: 'Valor da mão de obra (R$)', t: 'money', req: 1, c: 'c2' },
   { k: 'tempo_estimado_min', l: 'Tempo estimado (min)', t: 'int', c: 'c2' },
-  { k: 'id_categoria', l: 'Categoria', t: 'select', opts: [['GERAL', 'Geral'], ['MOTOR', 'Motor'], ['FREIOS', 'Freios'], ['SUSPENSAO', 'Suspensão'], ['ELETRICA', 'Elétrica'], ['AR', 'Ar-condicionado'], ['REVISAO', 'Revisão']], c: 'c2' },
+  { k: 'id_categoria', l: 'Categoria', t: 'select', opts: [['GERAL', 'Geral'], ['MOTOR', 'Motor'], ['FREIOS', 'Freios'], ['SUSPENSAO', 'Suspensão'], ['ELETRICA', 'Elétrica'], ['INJECAO', 'Injeção eletrônica'], ['SOM', 'Som e acessórios'], ['AR', 'Ar-condicionado'], ['REVISAO', 'Revisão']], c: 'c2' },
   { k: 'descricao', l: 'Descrição / o que inclui', t: 'textarea', c: 'c6', rows: 3 },
   { t: 'sec', l: 'Dados fiscais (NFS-e)' },
   { k: 'codigo_servico_municipal', l: 'Item LC 116 / código municipal', c: 'c3', ph: '1401', hint: '14.01 = lubrificação, limpeza e revisão de veículos.' },
@@ -1120,7 +1120,7 @@ VIEWS.catalogo = {
           { h: 'Valor', cls: 'r', f: function (s) { return '<b class="num">' + brl(s.valor_mao_obra) + '</b>'; }, pos: true }
         ],
         rowAttr: function (s) { return 'class="click' + (s.status === 'INATIVO' ? ' inativo' : '') + '" data-act="row" data-kind="servico" data-id="' + s.id_servico + '"'; },
-        vazio: vazio('wrench', 'Nenhum serviço cadastrado', '<span>Comece com a lista pronta de serviços comuns de oficina e ajuste os preços.</span>', pode('PRODUTOS', 'CRIAR') ? '<button class="btn primary" data-act="cat-padrao">' + ic('zap', 'sm') + 'Carregar catálogo padrão</button>' : '')
+        vazio: vazio('wrench', 'Nenhum serviço cadastrado', '<span>Comece com a lista pronta de serviços de mecânica ou de auto elétrica e ajuste os preços.</span>', pode('PRODUTOS', 'CRIAR') ? '<button class="btn primary" data-act="cat-padrao">' + ic('zap', 'sm') + 'Carregar catálogo pronto</button>' : '')
       });
     } else {
       p = paginaLista({
@@ -1130,7 +1130,7 @@ VIEWS.catalogo = {
         texto: function (p) { return [p.nome, p.codigo_interno, p.codigo_barras, p.fabricante, p.localizacao].join(' '); },
         cols: colsProduto(),
         rowAttr: function (p) { return 'class="click' + (p.status === 'INATIVO' ? ' inativo' : '') + '" data-act="row" data-kind="produto" data-id="' + p.id_produto + '"'; },
-        vazio: vazio('box', 'Nenhum produto cadastrado', '<span>Comece com a lista pronta de peças e lubrificantes e ajuste preços e estoque.</span>', pode('PRODUTOS', 'CRIAR') ? '<button class="btn primary" data-act="cat-padrao">' + ic('zap', 'sm') + 'Carregar catálogo padrão</button>' : '')
+        vazio: vazio('box', 'Nenhum produto cadastrado', '<span>Comece com a lista pronta de peças de mecânica ou de auto elétrica e ajuste preços e estoque.</span>', pode('PRODUTOS', 'CRIAR') ? '<button class="btn primary" data-act="cat-padrao">' + ic('zap', 'sm') + 'Carregar catálogo pronto</button>' : '')
       });
     }
     var m = p.mount;
@@ -1150,12 +1150,22 @@ function colsProduto(estoque) {
 }
 ACT['novo-produto'] = function () { formProduto(); };
 ACT['cat-padrao'] = function (d, el) {
-  var cp = Core.CATALOGO_PADRAO;
-  confirmar('Carregar catálogo padrão?', 'Serão adicionados até <b>' + cp.servicos.length + ' serviços</b> e <b>' + cp.produtos.length + ' produtos</b> comuns de oficina, com preços sugeridos e estoque zerado. Itens que você já tem (mesmo nome ou código) não são duplicados.', { ok: 'Carregar' })
-    .then(function (ok) {
-      if (!ok) return;
-      busy(el, function () { return api('catalogo.padrao').then(function (r) { toast(r.servicos + ' serviço(s) e ' + r.produtos + ' produto(s) adicionados. Ajuste os preços à sua realidade.'); return recarregar(); }); });
-    });
+  var cp = Core.CATALOGO_PADRAO, ce = Core.CATALOGO_ELETRICA || { servicos: [], produtos: [] };
+  var op = function (v, t, sub) { return '<label class="nx-op" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="radio" name="ramo" value="' + v + '"' + (v === 'MECANICA' ? ' checked' : '') + ' style="margin-top:3px"><span><b>' + t + '</b><span class="sub">' + sub + '</span></span></label>'; };
+  modal({
+    title: 'Carregar catálogo pronto', sub: 'Serviços e peças comuns, com preços sugeridos e estoque zerado. Itens que você já tem não são duplicados.',
+    body: '<div style="display:grid;gap:8px">' +
+      op('MECANICA', 'Oficina mecânica', cp.servicos.length + ' serviços e ' + cp.produtos.length + ' peças: revisão, freios, suspensão, óleo e filtros.') +
+      op('ELETRICA', 'Auto elétrica', ce.servicos.length + ' serviços e ' + ce.produtos.length + ' peças: bateria, alternador, motor de arranque, faróis, som e alarme.') +
+      op('AMBOS', 'Mecânica e elétrica', 'Os dois catálogos juntos.') + '</div>',
+    foot: '<button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="cpOk">' + ic('zap', 'sm') + 'Carregar</button>',
+    onMount: function (m, close) {
+      $('#cpOk', m).onclick = function () {
+        var ramo = ($('input[name=ramo]:checked', m) || {}).value || 'MECANICA';
+        busy(this, function () { return api('catalogo.padrao', { ramo: ramo }).then(function (r) { close(); toast(r.servicos + ' serviço(s) e ' + r.produtos + ' produto(s) adicionados. Ajuste os preços à sua realidade.'); return recarregar(); }); });
+      };
+    }
+  });
 };
 /* Importar lista colada do Excel / Google Planilhas */
 var COLS_IMP = {
@@ -1177,7 +1187,7 @@ ACT['importar-cat'] = function (d) {
       '<div class="banner info" id="ic">' + ic('info') + '<div class="tx"></div></div>' +
       '<textarea class="inp" id="itx" rows="8" style="font-family:ui-monospace,Consolas,monospace;font-size:13px" placeholder=""></textarea>' +
       '<div id="ipv" style="margin-top:14px"></div>',
-    foot: '<button class="btn ghost" data-act="cat-padrao" data-close>Usar catálogo padrão</button><span class="sp"></span><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="iok" disabled>' + ic('check') + 'Importar</button>',
+    foot: '<button class="btn ghost" data-act="cat-padrao" data-close>Usar catálogo pronto</button><span class="sp"></span><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="iok" disabled>' + ic('check') + 'Importar</button>',
     onMount: function (el, close) {
       function cab() {
         var cols = COLS_IMP[tipo];
@@ -1272,7 +1282,8 @@ VIEWS.estoque = {
         '<div class="card kpi"><div class="lbl">Abaixo do mínimo</div><div class="val" style="color:var(--warn)">' + baixo.length + '</div></div>' +
         '<div class="card kpi"><div class="lbl">Zerados</div><div class="val" style="color:var(--bad)">' + zerado.length + '</div></div></div>',
       filtros: [['ALL', 'Todos', function () { return true; }], ['LOW', 'Repor', function (p) { return num(p.estoque_minimo) > 0 && num(p.estoque_atual) <= num(p.estoque_minimo); }], ['ZERO', 'Zerados', function (p) { return num(p.estoque_atual) <= 0; }]],
-      acoes: '<button class="btn" data-act="mov-hist">' + ic('history', 'sm') + 'Movimentações</button>',
+      acoes: '<button class="btn" data-act="mov-hist">' + ic('history', 'sm') + 'Movimentações</button>' +
+        (pode('ESTOQUE', 'ATUALIZAR') ? '<button class="btn" data-act="mov-escolher">' + ic('plus', 'sm') + 'Entrada sem nota</button><button class="btn primary" data-act="nota-xml">' + ic('file', 'sm') + 'Entrada por nota</button>' : ''),
       rows: function () { return ps.slice().sort(function (a, b) { return String(a.nome).localeCompare(b.nome, 'pt-BR'); }); },
       texto: function (p) { return [p.nome, p.codigo_interno, p.codigo_barras, p.localizacao, p.fabricante].join(' '); },
       cols: colsProduto(pode('ESTOQUE', 'ATUALIZAR')),
@@ -1516,7 +1527,7 @@ function desenharEditor(v) {
     '<div class="field c6"><label>Cliente <span class="req">*</span></label>' + comboHTML('clientes', 'id_cliente', r.id_cliente, 'Nome, CPF, telefone ou placa…') + '</div>' +
     (venda ? '' : '<div class="field c3"><label>Veículo' + (orc ? '' : ' <span class="req">*</span>') + '</label><select class="inp" name="id_veiculo"' + (c ? '' : ' disabled') + '><option value="">' + (c ? (vsCli.length ? 'Selecione…' : 'Nenhum veículo') : 'Escolha o cliente') + '</option>' + vsCli.map(function (x) { return '<option value="' + x.id_veiculo + '"' + (x.id_veiculo === r.id_veiculo ? ' selected' : '') + '>' + esc(x.placa + ' · ' + x.marca + ' ' + x.modelo) + '</option>'; }).join('') + (c && pode('VEICULOS', 'CRIAR') ? '<option value="__novo">+ Cadastrar veículo…</option>' : '') + '</select></div>' +
       '<div class="field c3"><label>KM atual</label><input class="inp r" name="km" inputmode="numeric" data-mask="int" value="' + esc(orc ? r.km_veiculo || '' : r.km_entrada || '') + '"></div>') +
-    (!orc && !venda ? '<div class="field c3"><label>Mecânico responsável</label><select class="inp" name="mecanico"><option value="">—</option>' + S.d.mecanicos.map(function (m) { return '<option' + (m.nome === r.id_mecanico_responsavel ? ' selected' : '') + '>' + esc(m.nome) + '</option>'; }).join('') + '</select></div><div class="field c3"><label>Previsão de entrega</label><input class="inp" type="date" name="previsao" value="' + esc(String(r.previsao_entrega || '').slice(0, 10)) + '"></div>' : '') +
+    (!orc && !venda ? '<div class="field c3"><label>Técnico responsável</label><select class="inp" name="mecanico"><option value="">—</option>' + S.d.mecanicos.map(function (m) { return '<option' + (m.nome === r.id_mecanico_responsavel ? ' selected' : '') + '>' + esc(m.nome) + '</option>'; }).join('') + '</select></div><div class="field c3"><label>Previsão de entrega</label><input class="inp" type="date" name="previsao" value="' + esc(String(r.previsao_entrega || '').slice(0, 10)) + '"></div>' : '') +
     '</div>'
     : '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' +
     '<div class="pick"><div class="ava">' + esc(iniciais(c ? c.nome_razao : '?')) + '</div><div class="tx"><b>' + esc(c ? c.nome_razao : '—') + '</b><small>' + esc([c && fDoc(c.cpf_cnpj), c && fFone(c.whatsapp || c.telefone)].filter(Boolean).join(' · ')) + '</small></div></div>' +
@@ -2303,7 +2314,7 @@ var Print = (function () {
         (os.obs_cliente ? hr + '<div>' + esc(os.obs_cliente) + '</div>' : '') +
         (e.termos ? hr + '<div class="sm">' + esc(e.termos) + '</div>' : '') + hr +
         '<div class="c">' + esc(e.rodape || 'Obrigado pela preferência!') + '</div>' +
-        '<div class="c sm">Atendente: ' + esc(os.id_atendente || S.d.usuario.nome) + (os.id_mecanico_responsavel ? ' · Mecânico: ' + esc(os.id_mecanico_responsavel) : '') + '</div>' +
+        '<div class="c sm">Atendente: ' + esc(os.id_atendente || S.d.usuario.nome) + (os.id_mecanico_responsavel ? ' · Técnico: ' + esc(os.id_mecanico_responsavel) : '') + '</div>' +
         '<div class="c sm">Impresso em ' + new Date().toLocaleString('pt-BR') + '</div>' +
         '<div class="c sm" style="margin-top:4px">Pátio · ' + esc(CREDITOS.nome) + ' · ' + esc(CREDITOS.email) + '</div></div>';
     };
@@ -2362,7 +2373,7 @@ var Print = (function () {
       '<div class="doc"><div class="t">' + tipo + '</div><div class="n">' + esc(r.numero_sequencial || 'RASCUNHO') + '</div>' +
       (orc ? '<p>Emissão: ' + dBR(r.data_emissao || hoje()) + '</p><p><b>Válido até: ' + dBR(r.data_validade) + '</b></p>' : '<p>Entrada: ' + dhBR(r.data_entrada) + '</p>' + (r.previsao_entrega ? '<p>Previsão: ' + dBR(r.previsao_entrega) + '</p>' : '') + (r.data_conclusao && r.status === 'ENTREGUE' ? '<p>Conclusão: ' + dhBR(r.data_conclusao) + '</p>' : '') + '<p><span class="stamp">' + esc((ST_OS[r.status] || ['', r.status])[1]).toUpperCase() + '</span></p>') + '</div></div>' +
       '<div class="grid"><div class="box"><div class="lbl">Cliente</div><b>' + esc(c.nome_razao || '—') + '</b>' + (c.cpf_cnpj ? '<p>' + (String(dig(c.cpf_cnpj)).length > 11 ? 'CNPJ ' : 'CPF ') + esc(fDoc(c.cpf_cnpj)) + '</p>' : '') + '<p>' + esc([fFone(c.whatsapp || c.telefone), c.email].filter(Boolean).join(' · ')) + '</p>' + (c.logradouro ? '<p>' + esc([c.logradouro, c.numero, c.bairro, c.cidade, c.estado].filter(Boolean).join(', ')) + '</p>' : '') + '</div>' +
-      (v ? '<div class="box"><div class="lbl">Veículo</div><b><span class="plate">' + esc(v.placa) + '</span>' + esc(v.marca + ' ' + v.modelo) + '</b><p>' + esc([v.ano_fab && 'Ano ' + v.ano_fab + '/' + v.ano_mod, v.cor, v.combustivel].filter(Boolean).join(' · ')) + '</p><p>' + esc([(orc ? r.km_veiculo : r.km_entrada) && 'KM ' + nint(orc ? r.km_veiculo : r.km_entrada), v.chassi && 'Chassi ' + v.chassi].filter(Boolean).join(' · ')) + '</p>' + (!orc && r.id_mecanico_responsavel ? '<p>Mecânico: ' + esc(r.id_mecanico_responsavel) + '</p>' : '') + '</div>' : '<div></div>') + '</div>' +
+      (v ? '<div class="box"><div class="lbl">Veículo</div><b><span class="plate">' + esc(v.placa) + '</span>' + esc(v.marca + ' ' + v.modelo) + '</b><p>' + esc([v.ano_fab && 'Ano ' + v.ano_fab + '/' + v.ano_mod, v.cor, v.combustivel].filter(Boolean).join(' · ')) + '</p><p>' + esc([(orc ? r.km_veiculo : r.km_entrada) && 'KM ' + nint(orc ? r.km_veiculo : r.km_entrada), v.chassi && 'Chassi ' + v.chassi].filter(Boolean).join(' · ')) + '</p>' + (!orc && r.id_mecanico_responsavel ? '<p>Técnico: ' + esc(r.id_mecanico_responsavel) + '</p>' : '') + '</div>' : '<div></div>') + '</div>' +
       bloco('Relato do cliente', r.descricao_problema) + bloco('Diagnóstico técnico', r.diagnostico) + (!orc ? bloco('Observações', r.obs_cliente) : '') +
       '<table><thead><tr><th>#</th><th>Descrição</th><th class="r">Qtd</th><th class="r">Unit. (R$)</th><th class="r">Total (R$)</th></tr></thead><tbody>' + linhas(srv, 'Serviços — mão de obra', 0) + linhas(prd, 'Peças e produtos', srv.length) + '</tbody></table>' +
       '<div class="tot"><table>' + (srv.length ? '<tr><td>Serviços</td><td class="r">' + brl(r.subtotal_servicos) + '</td></tr>' : '') + (prd.length ? '<tr><td>Peças</td><td class="r">' + brl(r.subtotal_produtos) + '</td></tr>' : '') +
