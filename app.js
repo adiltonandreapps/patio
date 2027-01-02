@@ -127,6 +127,13 @@ function by(list, key, id) { if (!id || !S.d) return null; var a = S.d[list]; fo
 function nomeOficina() { return cfg('EMPRESA_NOME_FANTASIA', 'Oficina'); }
 function cliente(id) { return by('clientes', 'id_cliente', id); }
 function veiculo(id) { return by('veiculos', 'id_veiculo', id); }
+/* Cor do estoque, igual em todas as telas: 'bad' acabou, 'warn' está acabando, '' normal.
+   "Acabando" é chegar no estoque mínimo da peça; sem mínimo cadastrado, vale 2. */
+function nivelEstoque(p) { var e = num(p.estoque_atual), m = num(p.estoque_minimo); return e <= 0 ? 'bad' : e <= (m > 0 ? m : 2) ? 'warn' : ''; }
+function seloEstoque(p) {
+  var n = nivelEstoque(p), q = nint(p.estoque_atual) + ' ' + esc(p.unidade_medida || 'UN');
+  return n === 'bad' ? '<span class="est bad">' + ic('ban', 'sm') + 'Acabou</span>' : n === 'warn' ? '<span class="est warn">' + ic('alert', 'sm') + 'Acabando: ' + q + '</span>' : '<span class="est">' + q + ' em estoque</span>';
+}
 function upsert(list, key, rec) {
   if (!rec) return; var a = S.d[list];
   for (var i = 0; i < a.length; i++) if (a[i][key] === rec[key]) { a[i] = rec; return; }
@@ -141,24 +148,30 @@ function api(acao, dados) {
   var corpo = JSON.stringify(dados || {}), chave = acao + corpo;
   var pedido = pedidoCaiu && pedidoCaiu.chave === chave ? pedidoCaiu.id : novoPedido();
   var usado = S.token;
-  return servidor(acao, S.token, dados, pedido).then(function (r) { pedidoCaiu = null; return r; }, function (e) {
-    if (e.codigo === 'REDE') pedidoCaiu = { chave: chave, id: pedido };
-    else pedidoCaiu = null;
+  var leitura = Core.isReadOnly(acao), mesmo = function () { return pedidoCaiu && pedidoCaiu.chave === chave; }; // ler dados (a sincronização faz isso sozinha) não esquece a gravação que caiu
+  return servidor(acao, S.token, dados, pedido).then(function (r) { if (mesmo()) pedidoCaiu = null; if (!leitura) gravou++; return r; }, function (e) {
+    if (e.codigo === 'REDE') { if (!leitura) pedidoCaiu = { chave: chave, id: pedido }; }
+    else if (mesmo()) pedidoCaiu = null;
     if (e.codigo === 'SESSAO' && usado === S.token) sair(true, e.message);
     if (e.codigo === 'TROCAR_SENHA') telaTrocarSenha();
     if (e.codigo === 'PIN') telaPin();
+    if (e.codigo === 'REPETIDO' && acao.indexOf('venda.') === 0) { PDV.itens = []; PDV.desconto = 0; PDV.id_cliente = ''; } // a venda já entrou: o carrinho não pode ficar para vender de novo
     if (e.codigo === 'REPETIDO') setTimeout(function () { modais.slice().forEach(function (c) { c(); }); S.editing = false; recarregar().catch(erro); }, 50);
     if (e.codigo === 'REPETIDO') toast('Já tinha sido gravado. Não foi lançado de novo.');
     if (['SESSAO', 'TROCAR_SENHA', 'PIN', 'REPETIDO'].indexOf(e.codigo) >= 0) e.silent = true;
     throw e;
   });
 }
-var recarregando = null;
-function recarregar(silencioso) {
+var recarregando = null, gravou = 0;
+function recarregar(silencioso, sinc) {
   if (recarregando) return recarregando;
-  recarregando = api('bootstrap').then(function (d) {
-    S.d = d; aplicarTema(); recarregando = null;
-    if (!silencioso || !S.editing) render();
+  var g = gravou;
+  recarregando = api('bootstrap', sinc ? { sinc: true } : {}).then(function (d) {
+    recarregando = null;
+    if (g !== gravou) return recarregar(silencioso, sinc); // gravou algo enquanto lia: esta cópia já nasceu velha
+    S.d = d; aplicarTema();
+    if (String(cfg('MARCA_VERSAO', '')) !== String(S.marca && S.marca.versao || '') && !S.demo) carregarMarca();
+    if (!sinc && (!silencioso || !S.editing)) render();
     return d;
   }, function (e) { recarregando = null; throw e; });
   return recarregando;
@@ -340,7 +353,7 @@ var COMBO_SRC = {
     var srv = S.d.servicos.filter(function (s) { return s.status !== 'INATIVO' && matchQ(s.nome + ' ' + s.codigo, q); }).slice(0, 12)
       .map(function (s) { return { id: s.id_servico, tipo: 'SERVICO', label: s.nome, sub: (s.codigo || '') + (s.tempo_estimado_min ? ' · ~' + s.tempo_estimado_min + ' min' : ''), valor: s.valor_mao_obra, grupo: 'Serviços' }; });
     var prd = S.d.produtos.filter(function (p) { return p.status !== 'INATIVO' && matchQ(p.nome + ' ' + p.codigo_interno + ' ' + p.codigo_barras + ' ' + p.fabricante, q); }).slice(0, 12)
-      .map(function (p) { return { id: p.id_produto, tipo: 'PRODUTO', label: p.nome, sub: (p.codigo_interno || '') + ' · estoque ' + n2(p.estoque_atual).replace(',00', '') + ' ' + (p.unidade_medida || 'UN'), valor: p.preco_venda, grupo: 'Peças e produtos', alerta: num(p.estoque_atual) <= 0 }; });
+      .map(function (p) { return { id: p.id_produto, tipo: 'PRODUTO', label: p.nome, sub: p.codigo_interno || '', selo: seloEstoque(p), valor: p.preco_venda, grupo: 'Peças e produtos' }; });
     return srv.concat(prd);
   }
 };
@@ -360,8 +373,8 @@ function initCombos(root) {
       var g = null, h = '';
       itens.forEach(function (it, i) {
         if (it.grupo && it.grupo !== g) { g = it.grupo; h += '<div class="opt-h">' + esc(g) + '</div>'; }
-        h += '<div class="opt' + (i === 0 ? ' on' : '') + '" data-i="' + i + '" role="option"><div class="ot"><b>' + esc(it.label) + '</b><small>' + esc(it.sub || '') + '</small></div>' +
-          (it.valor !== undefined ? '<span class="ov"' + (it.alerta ? ' style="color:var(--bad)"' : '') + '>' + brl(it.valor) + '</span>' : '') + '</div>';
+        h += '<div class="opt' + (i === 0 ? ' on' : '') + '" data-i="' + i + '" role="option"><div class="ot"><b>' + esc(it.label) + '</b><small>' + esc(it.sub || '') + (it.selo ? ' ' + it.selo : '') + '</small></div>' +
+          (it.valor !== undefined ? '<span class="ov">' + brl(it.valor) + '</span>' : '') + '</div>';
       });
       if (cb.dataset.src === 'clientes') h += '<div class="opt" data-novo="1"><div class="ot"><b style="color:var(--accent)">+ Cadastrar novo cliente</b><small>' + (inp.value ? '"' + esc(inp.value) + '"' : '') + '</small></div></div>';
       if (!itens.length && cb.dataset.src !== 'clientes') h = '<div class="opt-empty">Nada encontrado para "' + esc(inp.value) + '"</div>' + (cb.dataset.src === 'itens' ? '<div class="opt" data-avulso="1"><div class="ot"><b style="color:var(--accent)">+ Adicionar como item avulso</b></div></div>' : '');
@@ -404,8 +417,11 @@ function logoMark(nome, estilo) {
   var lg = S.marca && S.marca.logo;
   return '<div class="brand-mark' + (lg ? ' has-logo' : '') + '"' + (estilo ? ' style="' + estilo + '"' : '') + '>' + (lg ? '<img src="' + lg + '" alt="' + esc(nome || 'Logo') + '">' : esc(marca(nome || 'Oficina'))) + '</div>';
 }
+/* Depois de entrar, a aba do navegador também leva a logo da oficina. */
+function iconeAba() { var l = $('link[rel=icon]'); if (l) l.href = S.d && S.marca && S.marca.logo || 'icones/icone-192.png'; }
 function aplicarMarca() {
   var nome = nomeOficina();
+  iconeAba();
   $$('.brand-mark[data-auto]').forEach(function (el) { el.outerHTML = logoMark(nome, el.getAttribute('style') || '').replace('class="brand-mark', 'data-auto="1" class="brand-mark'); });
 }
 function carregarMarca() {
@@ -500,6 +516,7 @@ var NAV = [
 ];
 
 function montarShell() {
+  iconeAba();
   var u = S.d.usuario, nome = nomeOficina();
   document.getElementById('root').innerHTML =
     '<div class="app"><aside class="side" aria-label="Menu principal">' +
@@ -511,6 +528,7 @@ function montarShell() {
     '<div class="main">' + (S.demo ? '<div class="faixa"><b>Demonstração.</b> Dados de exemplo: nada aqui é gravado. <button data-act="sair-demo">Sair da demonstração</button></div>' : '') + '<header class="top" id="top"><button class="iconbtn menu-btn" data-act="abrir-nav" aria-label="Abrir menu">' + ic('menu') + '</button>' +
     '<h1 id="ttl"></h1><div class="sp"></div>' +
     '<button class="searchbtn" data-act="busca" aria-label="Buscar">' + ic('search', 'sm') + '<span class="lbl">Buscar cliente, placa, OS…</span><kbd>Ctrl K</kbd></button>' +
+    '<button class="iconbtn sinc" id="sinc" data-act="sincronizar" data-busy-text=" " title="Sincronizar agora" aria-label="Sincronizar agora">' + ic('refresh') + '<span class="lbl">Sincronizar</span></button>' +
     '<button class="iconbtn" data-act="tema" title="Tema claro/escuro" aria-label="Alternar tema">' + ic(LS.get('tema', 'light') === 'dark' ? 'sun' : 'moon') + '</button>' +
     '</header><main class="content" id="view"></main></div></div>' +
     '<nav class="bnav" id="bnav" aria-label="Navegação rápida"></nav>';
@@ -521,6 +539,8 @@ function montarShell() {
 /* O menu não coube na tela? Mostra o botão Ver mais, para ninguém achar que acabou ali. */
 function olharNav() { var n = $('#nav'), b = $('#nav-mais'); if (n && b) b.hidden = n.scrollHeight - n.scrollTop - n.clientHeight < 24; }
 window.addEventListener('resize', olharNav);
+/* Vendas que o vendedor mandou e ainda não foram recebidas. */
+function vendasNoCaixa() { return S.d.ordens.filter(function (o) { return o.tipo === 'VENDA' && o.status === 'ABERTA'; }); }
 function desenharNav(rota) {
   var r = S.d.resumo || {};
   var badges = { os: (r.os_por_status ? r.os_por_status.ABERTA + r.os_por_status.EM_EXECUCAO + r.os_por_status.AGUARDANDO_PECA + r.os_por_status.PRONTA : 0), orcamentos: r.orcamentos_abertos, estoque: r.estoque_baixo, mensagens: PatioMsg.pendentes() };
@@ -529,7 +549,7 @@ function desenharNav(rota) {
     if (!it.length) return '';
     return '<div class="nav-group">' + (g.g ? '<small>' + g.g + '</small>' : '') + it.map(function (i) {
       var b = badges[i[0]];
-      if (i[0] === 'caixa') return '<a href="#/caixa" class="' + (rota === 'caixa' ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span><span class="count' + (S.d.caixa_aberto ? '' : ' warn') + '" style="' + (S.d.caixa_aberto ? 'background:#15803d' : '') + '">' + (S.d.caixa_aberto ? 'aberto' : 'fechado') + '</span></a>';
+      if (i[0] === 'caixa') return '<a href="#/caixa" class="' + (rota === 'caixa' ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + (vendasNoCaixa().length ? '<span class="count warn" title="Vendas para receber">' + vendasNoCaixa().length + '</span>' : '') + '<span class="count' + (S.d.caixa_aberto ? '' : ' warn') + '" style="' + (S.d.caixa_aberto ? 'background:#15803d' : '') + '">' + (S.d.caixa_aberto ? 'aberto' : 'fechado') + '</span></a>';
       return '<a href="#/' + i[0] + '" class="' + (rota === i[0] ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + (b ? '<span class="count' + (i[0] === 'estoque' ? ' warn' : '') + '">' + b + '</span>' : '') + '</a>';
     }).join('') + '</div>';
   }).join('');
@@ -564,7 +584,8 @@ function render() {
   if (!v) { rota = 'painel'; v = VIEWS.painel; }
   if (v.perm && !pode(v.perm, 'LER')) { rota = 'painel'; v = VIEWS.painel; }
   S.editing = false;
-  desenharNav(rota === 'os-det' ? 'os' : rota === 'orcamento' ? 'orcamentos' : rota);
+  S.rota = rota === 'os-det' ? 'os' : rota === 'orcamento' ? 'orcamentos' : rota;
+  desenharNav(S.rota); Sinc.marcar();
   var old = $('#view'), view = old.cloneNode(false); // elemento novo = sem ouvintes de telas anteriores
   old.parentNode.replaceChild(view, old);
   var out = v.render(partes.slice(1));
@@ -653,7 +674,7 @@ function buscaGlobal() {
           add('Clientes', S.d.clientes.filter(function (c) { return c.status !== 'INATIVO' && matchQ(c.nome_razao + ' ' + dig(c.cpf_cnpj) + ' ' + dig(c.telefone) + ' ' + dig(c.whatsapp), t); }).slice(0, 6)
             .map(function (c) { return { ic: 'user', t: c.nome_razao, s: [fDoc(c.cpf_cnpj), fFone(c.telefone || c.whatsapp)].filter(Boolean).join(' · '), go: '#cliente:' + c.id_cliente }; }));
           add('Peças e produtos', S.d.produtos.filter(function (p) { return p.status !== 'INATIVO' && matchQ(p.nome + ' ' + p.codigo_interno + ' ' + p.codigo_barras, t); }).slice(0, 5)
-            .map(function (p) { return { ic: 'box', t: p.nome, s: (p.codigo_interno || '') + ' · estoque ' + nint(p.estoque_atual), r: '<span class="ov">' + brl(p.preco_venda) + '</span>', go: '#produto:' + p.id_produto }; }));
+            .map(function (p) { return { ic: 'box', t: p.nome, s: p.codigo_interno || '', r: seloEstoque(p) + '<span class="ov">' + brl(p.preco_venda) + '</span>', go: '#produto:' + p.id_produto }; }));
           if (!links.length) out.push('<div class="opt-empty">Nenhum resultado para "' + esc(t) + '"</div>');
         } else {
           out.push('<div class="opt-h">Atalhos</div>');
@@ -833,8 +854,7 @@ VIEWS.painel = {
     return {
       title: 'Painel',
       html: avisoLicenca() +
-        '<div class="page-intro"><div><h2>' + saud + ', ' + esc(String(u.nome).split(' ')[0]) + '</h2><p>' + dataLonga + '</p></div><div class="sp"></div>' +
-        '<button class="btn" data-act="atualizar">' + ic('refresh', 'sm') + 'Atualizar</button></div>' + PatioMsg.painel() +
+        '<div class="page-intro"><div><h2>' + saud + ', ' + esc(String(u.nome).split(' ')[0]) + '</h2><p>' + dataLonga + '</p></div></div>' + PatioMsg.painel() +
         '<div class="grid g-kpi">' +
         (verFin ? '<div class="card kpi hero link" data-act="fin" data-a="REC"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Faturamento do mês</div><div class="val">' + brl(r.faturamento_mes) + '</div><div class="sub">Hoje: ' + brl(r.faturamento_hoje) + ' · ticket médio ' + brl(r.ticket_medio) + '</div></div>'
           + '<div class="card kpi link" data-act="fin" data-a="PEN"><div class="lbl"><span class="ic">' + ic('wallet', 'sm') + '</span>A receber</div><div class="val">' + brl(r.a_receber) + '</div><div class="sub">' + (r.vencidas ? '<span style="color:var(--bad);font-weight:600">' + r.vencidas + ' parcela(s) vencida(s)</span>' : 'Nenhuma parcela vencida') + '</div></div>'
@@ -843,7 +863,7 @@ VIEWS.painel = {
         '<div class="card kpi link" data-act="go" data-to="estoque"><div class="lbl"><span class="ic">' + ic('box', 'sm') + '</span>Estoque baixo</div><div class="val" style="' + (r.estoque_baixo ? 'color:var(--warn)' : '') + '">' + r.estoque_baixo + '</div><div class="sub">itens no mínimo ou abaixo</div></div>' +
         '</div>' +
         (quick.length ? '<div class="quick" style="margin-top:16px">' + quick.map(function (q) { return '<button data-act="' + (q[0] === '#cli' ? 'novo-cliente' : 'go') + '" data-to="' + q[0] + '"><span class="ic">' + ic(q[2]) + '</span>' + q[1] + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="card" style="margin-top:16px"><div class="card-h"><h3>Pátio da oficina</h3><span class="muted small">' + ativos.filter(function (o) { return ['ABERTA', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].indexOf(o.status) >= 0; }).length + ' veículos</span><div class="sp"></div><a class="btn sm ghost" href="#/os">Ver todas ' + ic('right', 'sm') + '</a></div><div class="card-b"><div class="board">' + board + '</div></div></div>' +
+        '<div class="card" style="margin-top:16px"><div class="card-h"><h3>Veículos na oficina</h3><span class="muted small">' + ativos.filter(function (o) { return ['ABERTA', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].indexOf(o.status) >= 0; }).length + ' veículos</span><div class="sp"></div><a class="btn sm ghost" href="#/os">Ver todas ' + ic('right', 'sm') + '</a></div><div class="card-b"><div class="board">' + board + '</div></div></div>' +
         '<div class="grid g-2" style="margin-top:16px">' +
         (verFin ? '<div class="card"><div class="card-h"><h3>Faturamento — últimos 6 meses</h3></div><div class="card-b"><div class="bars">' + bars + '</div></div></div>' : '') +
         '<div class="card"><div class="card-h"><h3>Atenção</h3></div><div class="card-b">' + (alertas.length ? '<div class="alist">' + alertas.join('') + '</div>' : vazio('check', 'Tudo em ordem', '<span>Sem pendências no momento.</span>')) + '</div></div>' +
@@ -851,7 +871,6 @@ VIEWS.painel = {
     };
   }
 };
-ACT['atualizar'] = function (d, el) { busy(el, function () { return recarregar().then(function () { toast('Dados atualizados.'); }); }); };
 ACT['novo-cliente'] = function () { formCliente(); };
 function osCard(o) {
   var c = cliente(o.id_cliente) || {}, v = veiculo(o.id_veiculo) || {};
@@ -1192,7 +1211,7 @@ VIEWS.catalogo = {
 function colsProduto(estoque) {
   return [
     { h: 'Produto', f: function (p) { return '<span class="strong">' + esc(p.nome) + '</span><span class="sub">' + esc([p.codigo_interno, p.fabricante, p.localizacao].filter(Boolean).join(' · ')) + '</span>'; }, first: true },
-    { h: 'Estoque', f: function (p) { var e = num(p.estoque_atual), mn = num(p.estoque_minimo); var cls = e <= 0 ? 'bad' : (mn && e <= mn ? 'warn' : 'ok'); return '<span class="pill ' + cls + ' plain">' + nint(e) + ' ' + esc(p.unidade_medida || 'UN') + '</span>' + (mn ? '<span class="sub">mín. ' + nint(mn) + '</span>' : ''); }, l: 'Estoque' },
+    { h: 'Estoque', f: function (p) { var e = num(p.estoque_atual), mn = num(p.estoque_minimo); var cls = nivelEstoque(p) || 'ok'; return '<span class="pill ' + cls + ' plain">' + nint(e) + ' ' + esc(p.unidade_medida || 'UN') + '</span>' + (mn ? '<span class="sub">mín. ' + nint(mn) + '</span>' : ''); }, l: 'Estoque' },
     S.d.ve_custo && { h: 'Custo', cls: 'r', f: function (p) { return brl(p.custo_aquisicao); }, hideM: true },
     S.d.ve_custo && { h: 'Margem', cls: 'r', f: function (p) { return p.margem_lucro_pct !== '' && p.margem_lucro_pct !== undefined ? n2(p.margem_lucro_pct) + '%' : '—'; }, hideM: true },
     { h: 'Preço', cls: 'r', f: function (p) { return '<b class="num">' + brl(p.preco_venda) + '</b>'; }, pos: true }
@@ -1960,30 +1979,32 @@ VIEWS.venda = {
   perm: 'ORDENS_SERVICO',
   render: function () {
     if (!pode('ORDENS_SERVICO', 'CRIAR')) return { title: 'Venda balcão', html: vazio('lock', 'Sem permissão para vender') };
+    var recebe = pode('PAGAMENTOS', 'CRIAR');
     return {
       title: 'Venda balcão',
       html: '<div class="pdv" style="margin-top:8px"><div class="stack">' +
         '<div class="inp-ic">' + ic('scan') + '<input class="inp" id="pq" style="height:52px;font-size:16px;border-radius:14px" placeholder="Bipe o código de barras ou digite o nome do produto…" autocomplete="off"></div>' +
-        '<div class="toolbar" style="margin:0"><div class="tabs" id="pa"><button data-a="PRD" class="' + (PDV.aba === 'PRD' ? 'on' : '') + '">Peças e produtos</button><button data-a="SRV" class="' + (PDV.aba === 'SRV' ? 'on' : '') + '">Serviços</button></div><div class="sp"></div><span class="muted small">Enter adiciona · F2 recebe</span></div>' +
+        '<div class="toolbar" style="margin:0"><div class="tabs" id="pa"><button data-a="PRD" class="' + (PDV.aba === 'PRD' ? 'on' : '') + '">Peças e produtos</button><button data-a="SRV" class="' + (PDV.aba === 'SRV' ? 'on' : '') + '">Serviços</button></div><div class="sp"></div><span class="muted small">Enter adiciona · F2 ' + (recebe ? 'recebe' : 'manda para o caixa') + '</span></div>' +
         '<div class="prod-grid" id="pgd"></div></div>' +
         '<div class="card summary"><div class="card-h"><h3>Venda</h3><div class="sp"></div><button class="btn sm ghost" id="plimpa">' + ic('trash', 'sm') + 'Limpar</button></div><div class="card-b">' +
         '<div class="field" style="margin-bottom:8px"><label>Cliente (opcional)</label>' + comboHTML('clientes', 'pdv_cli', PDV.id_cliente, 'Consumidor final') + '</div>' +
         '<div id="pcart"></div>' +
         '<div class="sum-line" style="margin-top:8px"><span>Desconto</span><input class="inp money" id="pdesc" inputmode="decimal" data-mask="money" value="' + n2(PDV.desconto) + '"></div>' +
         '<div class="sum-total"><span>Total</span><b id="ptot"></b></div>' +
-        '<button class="btn ok lg block" id="preceber" style="margin-top:12px">' + ic('wallet') + 'Receber <kbd style="font:600 11px var(--font);opacity:.8;margin-left:4px">F2</kbd></button></div></div></div>' +
-        '<button class="pdv-bar" id="pbar"><span>' + ic('wallet') + ' Receber</span><span id="pbar-t"></span></button>',
+        (recebe ? '<button class="btn ok lg block" id="preceber" style="margin-top:12px">' + ic('wallet') + 'Receber <kbd style="font:600 11px var(--font);opacity:.8;margin-left:4px">F2</kbd></button>' : '') +
+        '<button class="btn lg block' + (recebe ? '' : ' ok') + '" id="pmandar" style="margin-top:8px">' + ic('cash') + 'Mandar para o caixa</button><p class="hint" style="margin:8px 0 0">Outra pessoa recebe no caixa. O estoque baixa no recebimento.</p></div></div></div>' +
+        '<button class="pdv-bar" id="pbar"><span>' + ic('wallet') + (recebe ? ' Receber' : ' Mandar para o caixa') + '</span><span id="pbar-t"></span></button>',
       mount: function (v) {
         S.editing = true;
         var q = $('#pq', v);
         function lista() {
           var t = q.value.trim();
           if (PDV.aba === 'SRV') return S.d.servicos.filter(function (s) { return s.status !== 'INATIVO' && matchQ(s.nome + ' ' + s.codigo, t); }).slice(0, 24).map(function (s) { return { id: s.id_servico, tipo: 'SERVICO', nome: s.nome, preco: s.valor_mao_obra, sub: s.codigo }; });
-          return S.d.produtos.filter(function (p) { return p.status !== 'INATIVO' && matchQ(p.nome + ' ' + p.codigo_interno + ' ' + p.codigo_barras + ' ' + p.fabricante, t); }).slice(0, 24).map(function (p) { return { id: p.id_produto, tipo: 'PRODUTO', nome: p.nome, preco: p.preco_venda, sub: (p.codigo_interno || '') + ' · ' + nint(p.estoque_atual) + ' em estoque', sem: num(p.estoque_atual) <= 0 }; });
+          return S.d.produtos.filter(function (p) { return p.status !== 'INATIVO' && matchQ(p.nome + ' ' + p.codigo_interno + ' ' + p.codigo_barras + ' ' + p.fabricante, t); }).slice(0, 24).map(function (p) { return { id: p.id_produto, tipo: 'PRODUTO', nome: p.nome, preco: p.preco_venda, sub: p.codigo_interno || '', nivel: nivelEstoque(p), selo: seloEstoque(p) }; });
         }
         function grade() {
           var l = lista();
-          $('#pgd', v).innerHTML = l.length ? l.map(function (x) { return '<button class="prod" data-id="' + x.id + '" data-tipo="' + x.tipo + '"' + (x.sem ? ' style="opacity:.55"' : '') + '><b>' + esc(x.nome) + '</b><small>' + esc(x.sub || '') + '</small><span class="p">' + brl(x.preco) + '</span></button>'; }).join('') : '<div class="card" style="grid-column:1/-1">' + vazio('search', 'Nada encontrado') + '</div>';
+          $('#pgd', v).innerHTML = l.length ? l.map(function (x) { return '<button class="prod ' + (x.nivel || '') + '" data-id="' + x.id + '" data-tipo="' + x.tipo + '"><b>' + esc(x.nome) + '</b><small>' + esc(x.sub || '') + '</small>' + (x.selo || '') + '<span class="p">' + brl(x.preco) + '</span></button>'; }).join('') : '<div class="card" style="grid-column:1/-1">' + vazio('search', 'Nada encontrado') + '</div>';
         }
         function add(id, tipo) {
           var ref = tipo === 'PRODUTO' ? by('produtos', 'id_produto', id) : by('servicos', 'id_servico', id);
@@ -1996,16 +2017,18 @@ VIEWS.venda = {
         function carrinho() {
           var tot = 0;
           $('#pcart', v).innerHTML = PDV.itens.length ? PDV.itens.map(function (it, i) {
-            var t = r2(it.quantidade * it.valor_unitario); tot += t;
-            return '<div class="cart-line"><div><b style="font-weight:600">' + esc(it.descricao) + '</b><div class="small muted">' + brl(it.valor_unitario) + ' cada</div></div><b class="num" style="text-align:right">' + brl(t) + '</b>' +
+            var t = r2(it.quantidade * it.valor_unitario), pe = it.tipo_item === 'PRODUTO' && by('produtos', 'id_produto', it.id_referencia); tot += t;
+            return '<div class="cart-line"><div><b style="font-weight:600">' + esc(it.descricao) + '</b><div class="small muted">' + brl(it.valor_unitario) + ' cada</div>' + (pe && num(it.quantidade) > num(pe.estoque_atual) ? '<div class="small" style="color:var(--bad);font-weight:600">' + (num(pe.estoque_atual) > 0 ? 'Só tem ' + nint(pe.estoque_atual) + ' no estoque' : 'Acabou no estoque') + '</div>' : '') + '</div><b class="num" style="text-align:right">' + brl(t) + '</b>' +
               '<div class="q"><button data-q="-1" data-i="' + i + '" aria-label="Menos">−</button><span>' + n2(it.quantidade).replace(',00', '') + '</span><button data-q="1" data-i="' + i + '" aria-label="Mais">+</button></div><button class="btn sm ghost" data-del="' + i + '" style="justify-self:end">' + ic('trash', 'sm') + '</button></div>';
           }).join('') : '<div class="empty" style="padding:24px 8px"><div class="ic">' + ic('zap', 'lg') + '</div><b>Carrinho vazio</b><span>Toque nos produtos ou bipe o código.</span></div>';
           PDV.desconto = num($('#pdesc', v).value);
           PDV.total = r2(tot - PDV.desconto);
           $('#ptot', v).textContent = brl(PDV.total);
-          $('#preceber', v).disabled = !PDV.itens.length || PDV.total < 0;
+          if (recebe) $('#preceber', v).disabled = !PDV.itens.length || PDV.total < 0;
+          $('#pmandar', v).disabled = !PDV.itens.length || PDV.total <= 0;
           $('#pbar', v).classList.toggle('on', PDV.itens.length > 0); $('#pbar-t', v).textContent = brl(PDV.total) + ' · ' + PDV.itens.length + ' ite' + (PDV.itens.length > 1 ? 'ns' : 'm');
         }
+        PDV.atualizar = function () { if (v.isConnected) { grade(); carrinho(); } }; // estoque mudou em outro computador
         q.addEventListener('input', grade);
         q.addEventListener('keydown', function (e) {
           if (e.key !== 'Enter') return;
@@ -2039,8 +2062,19 @@ VIEWS.venda = {
             });
           }, 'VD' + Date.now().toString(36).toUpperCase());
         }
-        $('#preceber', v).onclick = receber; $('#pbar', v).onclick = receber;
-        var f2 = function (e) { if (e.key === 'F2' && location.hash === '#/venda' && !modais.length) { e.preventDefault(); receber(); } };
+        function mandar() {
+          if (!PDV.itens.length) return;
+          PDV.id_cliente = $('[name=pdv_cli]', v).value;
+          busy($('#pmandar', v), function () {
+            return api('venda.enviar', { id_cliente: PDV.id_cliente, itens: PDV.itens, valor_desconto: PDV.desconto }).then(function (x) {
+              PDV.itens = []; PDV.desconto = 0; PDV.id_cliente = '';
+              upsert('ordens', 'id_ordem_servico', x.os); render(); recarregar(true).catch(function () { });
+              toast(x.os.numero_sequencial + ' enviada ao caixa.');
+            });
+          });
+        }
+        $('#pmandar', v).onclick = mandar; if (recebe) $('#preceber', v).onclick = receber; $('#pbar', v).onclick = recebe ? receber : mandar;
+        var f2 = function (e) { if (e.key === 'F2' && location.hash === '#/venda' && !modais.length) { e.preventDefault(); (recebe ? receber : mandar)(); } };
         document.addEventListener('keydown', f2);
         window.addEventListener('hashchange', function rm() { document.removeEventListener('keydown', f2); window.removeEventListener('hashchange', rm); });
         grade(); carrinho();
@@ -2085,15 +2119,16 @@ VIEWS.caixa = {
     var cx = ca.caixa, rs = ca.resumo, pf = rs.por_forma || {};
     var cartoes = (pf.CARTAO_CREDITO || 0) + (pf.CARTAO_DEBITO || 0);
     var aba = S.f.cx_aba || 'OS';
-    var osAbertas = S.d.ordens.filter(function (o) { return o.tipo !== 'VENDA' && ['ABERTA', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].indexOf(o.status) >= 0 && num(o.valor_total_final) > 0; })
-      .sort(function (a, b) { return (a.status === 'PRONTA' ? 0 : 1) - (b.status === 'PRONTA' ? 0 : 1) || String(a.data_entrada).localeCompare(String(b.data_entrada)); });
+    var osAbertas = S.d.ordens.filter(function (o) { return ['ABERTA', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].indexOf(o.status) >= 0 && num(o.valor_total_final) > 0; }), ordemCx = function (o) { return o.tipo === 'VENDA' ? 0 : o.status === 'PRONTA' ? 1 : 2; };
+    osAbertas.sort(function (a, b) { return ordemCx(a) - ordemCx(b) || String(a.data_entrada).localeCompare(String(b.data_entrada)); });
     var parcelas = S.d.pagamentos.filter(function (p) { return p.status === 'PENDENTE'; }).sort(function (a, b) { return String(a.data_vencimento).localeCompare(String(b.data_vencimento)); });
     var receber = aba === 'OS'
       ? (osAbertas.length ? '<div class="alist">' + osAbertas.map(function (o) {
         var c = cliente(o.id_cliente) || {}, v = veiculo(o.id_veiculo) || {};
-        return '<div class="a">' + plate(v.placa) + '<div class="tx"><b>' + esc(o.numero_sequencial) + ' · ' + esc(c.nome_razao || '') + '</b><small>' + esc([v.marca, v.modelo].filter(Boolean).join(' ')) + ' · ' + (ST_OS[o.status] || ['', o.status])[1] + '</small></div><b class="num">' + brl(o.valor_total_final) + '</b>' +
+        var vd = o.tipo === 'VENDA';
+        return '<div class="a">' + (vd ? '<div class="ic" style="background:var(--accent-soft);color:var(--accent)">' + ic('zap', 'sm') + '</div>' : plate(v.placa)) + '<div class="tx" data-act="row" data-kind="os" data-id="' + o.id_ordem_servico + '" style="cursor:pointer"><b>' + esc(o.numero_sequencial) + ' · ' + esc(c.nome_razao || '') + '</b><small>' + (vd ? 'Venda balcão · ' + esc(o.id_atendente || '') + ' · ' + dhBR(o.data_entrada).slice(-5) : esc([v.marca, v.modelo].filter(Boolean).join(' ')) + ' · ' + (ST_OS[o.status] || ['', o.status])[1]) + '</small></div><b class="num">' + brl(o.valor_total_final) + '</b>' +
           (podeMov ? '<button class="btn sm ok" data-act="cx-receber-os" data-id="' + o.id_ordem_servico + '">Receber</button>' : '') + '</div>';
-      }).join('') + '</div>' : vazio('check', 'Nenhuma OS em aberto', '<span>As OS da oficina aparecem aqui para receber na entrega.</span>'))
+      }).join('') + '</div>' : vazio('check', 'Nada para receber', '<span>As vendas mandadas para o caixa e as OS da oficina aparecem aqui sozinhas.</span>'))
       : (parcelas.length ? '<div class="alist">' + parcelas.map(function (p) {
         var g = PatioReceber.origem(p), venc = stPag(p) === 'VENCIDO';
         return '<div class="a"><div class="ic" style="background:' + (venc ? 'var(--bad-bg);color:var(--bad)' : 'var(--neutral-bg)') + '">' + ic('calendar', 'sm') + '</div><div class="tx"><b>' + esc(g.nome) + '</b><small>' + esc(g.ref) + ' · ' + (venc ? '<span style="color:var(--bad);font-weight:600">venceu ' + dBR(p.data_vencimento) + '</span>' : 'vence ' + dBR(p.data_vencimento)) + '</small></div><b class="num">' + brl(p.valor_parcela) + '</b>' +
@@ -2115,7 +2150,7 @@ VIEWS.caixa = {
         '<div class="card kpi"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Total recebido</div><div class="val">' + brl(rs.total_recebido) + '</div><div class="sub">' + rs.qtd_recebimentos + ' recebimento(s)</div></div>' +
         '<div class="card kpi"><div class="lbl"><span class="ic">' + ic('pix', 'sm') + '</span>Pix</div><div class="val">' + brl(pf.PIX || 0) + '</div><div class="sub">confira no app do banco</div></div>' +
         '<div class="card kpi"><div class="lbl"><span class="ic">' + ic('card', 'sm') + '</span>Cartões</div><div class="val">' + brl(cartoes) + '</div><div class="sub">débito ' + brl(pf.CARTAO_DEBITO || 0) + ' · crédito ' + brl(pf.CARTAO_CREDITO || 0) + '</div></div></div>' +
-        '<div class="grid g-2" style="margin-top:16px"><div class="card"><div class="card-h"><h3>Receber agora</h3><div class="sp"></div><div class="tabs" id="cxa"><button data-a="OS" class="' + (aba === 'OS' ? 'on' : '') + '">Ordens de serviço <span class="n">' + osAbertas.length + '</span></button><button data-a="PARC" class="' + (aba === 'PARC' ? 'on' : '') + '">Parcelas <span class="n">' + parcelas.length + '</span></button></div></div><div class="card-b">' + receber + '</div></div>' +
+        '<div class="grid g-2" style="margin-top:16px"><div class="card"><div class="card-h"><h3>Receber agora</h3><div class="sp"></div><div class="tabs" id="cxa"><button data-a="OS" class="' + (aba === 'OS' ? 'on' : '') + '">Vendas e OS <span class="n">' + osAbertas.length + '</span></button><button data-a="PARC" class="' + (aba === 'PARC' ? 'on' : '') + '">Parcelas <span class="n">' + parcelas.length + '</span></button></div></div><div class="card-b">' + receber + '</div></div>' +
         '<div class="card"><div class="card-h"><h3>Movimentos deste caixa</h3></div><div class="card-b">' + (movs.length ? '<div class="alist">' + movs.slice(0, 40).map(function (m) { return '<div class="a"><div class="ic" style="background:var(--neutral-bg);color:' + m.cor + '">' + ic(m.ic, 'sm') + '</div><div class="tx"><b>' + esc(m.titulo) + '</b><small>' + esc(m.sub) + ' · ' + dhBR(m.t).slice(-5) + '</small></div><b class="num" style="color:' + m.cor + '">' + (m.v < 0 ? '− ' : '') + brl(Math.abs(m.v)) + '</b></div>'; }).join('') + '</div>' : vazio('receipt', 'Nenhum movimento ainda')) + '</div></div></div>' + tabHist,
       mount: function (v) { $('#cxa', v).onclick = function (e) { var b = e.target.closest('button'); if (b) { S.f.cx_aba = b.dataset.a; render(); } }; }
     };
@@ -2364,6 +2399,7 @@ function formUsuario(u) {
 /* =====================================================================
    Parte 6: impressão — cupom térmico 58/80 mm e documentos A4
    Tudo é gerado no navegador e impresso por um iframe (com pré-visualização).
+   Nos impressos só entram os dados da oficina: nada do nome do app nem do desenvolvedor.
    Para emissão fiscal, o DANFE oficial vem do provedor (link no documento).
    ===================================================================== */
 var Print = (function () {
@@ -2441,8 +2477,7 @@ var Print = (function () {
         (e.termos ? hr + '<div class="sm">' + esc(e.termos) + '</div>' : '') + hr +
         '<div class="c">' + esc(e.rodape || 'Obrigado pela preferência!') + '</div>' +
         '<div class="c sm">Atendente: ' + esc(os.id_atendente || S.d.usuario.nome) + (os.id_mecanico_responsavel ? ' · Técnico: ' + esc(os.id_mecanico_responsavel) : '') + '</div>' +
-        '<div class="c sm">Impresso em ' + new Date().toLocaleString('pt-BR') + '</div>' +
-        '<div class="c sm" style="margin-top:4px">Pátio · ' + esc(CREDITOS.nome) + ' · ' + esc(CREDITOS.email) + '</div></div>';
+        '<div class="c sm">Impresso em ' + new Date().toLocaleString('pt-BR') + '</div></div>';
     };
     var vias = +cfg('IMPRESSAO_VIAS', '1') === 2 ? via('VIA DO CLIENTE') + '<div class="cut"></div>' + via('VIA DO ESTABELECIMENTO') : via('');
     return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(os.numero_sequencial) + '</title><style>' +
@@ -2516,7 +2551,6 @@ var Print = (function () {
       bloco('Termos e garantia', e.termos) +
       '<div class="sig"><div>' + esc(c.nome_razao || 'Cliente') + '<br>' + (orc ? 'Aprovação do cliente' : 'Recebi o veículo e os serviços acima') + '</div><div>' + esc(e.nome) + '<br>Responsável técnico</div></div>' +
       '<div class="ft"><span>' + esc(e.rodape) + (e.horario ? ' · ' + esc(e.horario) : '') + '</span><span>Emitido em ' + new Date().toLocaleString('pt-BR') + '</span></div>' +
-      '<div style="margin-top:4px;font-size:7.5pt;color:#a8a29e;text-align:right">Sistema desenvolvido por ' + esc(CREDITOS.nome) + ' · ' + esc(CREDITOS.email) + '</div>' +
       '</div></body></html>';
     preview(html, { titulo: tipo.charAt(0) + tipo.slice(1).toLowerCase() + ' ' + (r.numero_sequencial || ''), sub: 'A4 · use “Salvar como PDF” para enviar por e-mail', largura: 820 });
   }
@@ -2534,14 +2568,15 @@ var Print = (function () {
     var e = emp(), w = +cfg('IMPRESSAO_LARGURA_CUPOM', '80') === 58 ? 58 : 80, fs = w === 58 ? 10.5 : 12, pf = rs.por_forma || {};
     var linha = function (a, b) { return '<div class="row"><span>' + a + '</span><span>' + b + '</span></div>'; };
     var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Fechamento ' + esc(cx.numero) + '</title><style>@page{size:' + w + 'mm auto;margin:0}body{margin:0;width:' + w + 'mm;padding:3mm 3mm 6mm;font:' + fs + 'px/1.35 "Courier New",monospace;color:#000;box-sizing:border-box}.c{text-align:center}.b{font-weight:700}.row{display:flex;justify-content:space-between;gap:6px}.hr{border-top:1px dashed #000;margin:5px 0}</style></head><body>' +
-      '<div class="c b" style="font-size:' + (fs + 3) + 'px">' + esc(e.nome) + '</div><div class="c b">FECHAMENTO DE CAIXA</div><div class="c">' + esc(cx.numero) + '</div><div class="hr"></div>' +
+      (S.marca && S.marca.logo ? '<div class="c"><img src="' + S.marca.logo + '" alt="" style="max-width:38mm;max-height:16mm;filter:grayscale(1) contrast(1.4)"></div>' : '') +
+      '<div class="c b" style="font-size:' + (fs + 3) + 'px">' + esc(e.nome) + '</div>' + (e.cnpj ? '<div class="c">CNPJ ' + esc(e.cnpj) + '</div>' : '') + '<div class="c b">FECHAMENTO DE CAIXA</div><div class="c">' + esc(cx.numero) + '</div><div class="hr"></div>' +
       linha('Abertura', dhBR(cx.aberto_em)) + linha('Por', esc(cx.aberto_por)) + linha('Fechamento', dhBR(cx.fechado_em)) + linha('Por', esc(cx.fechado_por || '')) + '<div class="hr"></div>' +
       '<div class="b">RECEBIMENTOS</div>' + Object.keys(pf).map(function (f) { return linha(esc(S.d.formas[f] || f), n2(pf[f])); }).join('') + linha('<b>TOTAL</b>', '<b>' + n2(rs.total_recebido) + '</b>') + '<div class="hr"></div>' +
       '<div class="b">DINHEIRO</div>' + linha('Troco inicial', n2(cx.saldo_inicial)) + linha('+ Recebido', n2(pf.DINHEIRO || 0)) + linha('+ Suprimentos', n2(rs.suprimentos)) + linha('- Sangrias', n2(rs.sangrias)) +
       linha('<b>Esperado</b>', '<b>' + n2(cx.esperado_dinheiro !== '' && cx.esperado_dinheiro !== undefined ? cx.esperado_dinheiro : rs.esperado_dinheiro) + '</b>') + linha('Contado', n2(cx.contado_dinheiro)) + linha('<b>Diferença</b>', '<b>' + n2(cx.diferenca) + '</b>') +
       (rs.movimentos && rs.movimentos.length ? '<div class="hr"></div><div class="b">SANGRIAS / SUPRIMENTOS</div>' + rs.movimentos.map(function (m) { return linha(esc(m.tipo.slice(0, 4)) + ' ' + dhBR(m.data_hora).slice(-5) + ' ' + esc(String(m.motivo || '').slice(0, 18)), n2(m.valor)); }).join('') : '') +
       (cx.observacao ? '<div class="hr"></div><div>Obs.: ' + esc(cx.observacao) + '</div>' : '') +
-      '<div style="margin-top:26px" class="c">______________________________<br>Responsável</div><div class="c" style="margin-top:8px;font-size:' + (fs - 1.5) + 'px">Pátio · ' + esc(CREDITOS.nome) + '</div></body></html>';
+      '<div style="margin-top:26px" class="c">______________________________<br>' + (cx.fechado_por ? esc(cx.fechado_por) + '<br>' : '') + 'Responsável</div><div class="c" style="margin-top:8px;font-size:' + (fs - 1.5) + 'px">' + esc(e.nome) + '</div></body></html>';
     preview(html, { titulo: 'Fechamento ' + cx.numero, sub: 'Bobina ' + w + ' mm', largura: w === 58 ? 240 : 320, altura: '72vh' });
   }
 

@@ -62,7 +62,7 @@ var Core = (function () {
     ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta', PROMOCOES: 'id_promocao', MENSAGENS: 'id_mensagem'
   };
 
-  var VERSAO = '2.5'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.7'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
@@ -837,7 +837,7 @@ var Core = (function () {
     return { os: salvo, troco: troco, detalhe: obterOS(ctx, { id: os.id_ordem_servico }) };
   }
 
-  function vendaRapida(ctx, d) {
+  function abrirVenda(ctx, d) {
     ctx.exige('ORDENS_SERVICO', 'CRIAR');
     var store = ctx.store;
     var idCli = d.id_cliente;
@@ -846,8 +846,20 @@ var Core = (function () {
       if (!cf) cf = store.insert('CLIENTES', { id_cliente: novoId(store, 'CLIENTES'), tipo_pessoa: 'PF', nome_razao: 'Consumidor Final', status: 'ATIVO', criado_em: store.now(), atualizado_em: store.now() });
       idCli = cf.id_cliente;
     }
-    var res = salvarOS(ctx, { os: { tipo: 'VENDA', id_cliente: idCli, valor_desconto: d.valor_desconto, obs_cliente: d.observacao }, itens: d.itens });
+    return salvarOS(ctx, { os: { tipo: 'VENDA', id_cliente: idCli, valor_desconto: d.valor_desconto, obs_cliente: d.observacao }, itens: d.itens });
+  }
+  function vendaRapida(ctx, d) {
+    var res = abrirVenda(ctx, d);
     return finalizarOS(ctx, { id: res.os.id_ordem_servico, pagamentos: d.pagamentos }); // se falhar, a gravação inteira é descartada
+  }
+  /* O vendedor monta a venda e quem está no caixa recebe. O estoque só baixa no recebimento. */
+  function enviarVenda(ctx, d) {
+    var res = abrirVenda(ctx, d), falta = {};
+    if (!(num(res.os.valor_total_final) > 0)) throw Erro('A venda está sem valor.');
+    res.itens.forEach(function (i) { if (i.tipo_item === 'PRODUTO' && i.id_referencia) falta[i.id_referencia] = (falta[i.id_referencia] || 0) + num(i.quantidade); });
+    Object.keys(falta).forEach(function (id) { var p = byId(ctx.store, 'PRODUTOS', id); if (p && num(p.estoque_atual) < falta[id]) throw Erro('Estoque insuficiente de "' + p.nome + '": necessário ' + falta[id] + ', disponível ' + num(p.estoque_atual) + '.'); });
+    ctx.log('VENDAS', 'ENVIAR_CAIXA', res.os.numero_sequencial + ' enviada ao caixa. Total R$ ' + num(res.os.valor_total_final).toFixed(2));
+    return { os: res.os };
   }
 
   function baixarParcela(ctx, d) {
@@ -1819,6 +1831,7 @@ var Core = (function () {
     'os.status': { fn: statusOS },
     'os.finalizar': { fn: finalizarOS },
     'venda.rapida': { fn: vendaRapida },
+    'venda.enviar': { fn: enviarVenda },
     'pag.baixar': { fn: baixarParcela },
     'config.salvar': { fn: salvarConfig },
     'usuario.salvar': { fn: salvarUsuario },

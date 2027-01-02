@@ -234,6 +234,7 @@ function sair(expirou, msg) {
   if (!expirou || demo) { S.marca = null; LS.set('marca', null); }
   if (t && !expirou && !demo) servidor('sair', t).catch(function () { console.info('Sessão encerrada só no aparelho'); });
   if (location.hash) history.replaceState(null, '', linkApp());
+  S.d = null; iconeAba();
   telaEntrar(expirou ? msg || 'Sua sessão terminou. Entre de novo.' : '');
 }
 function telaTrocarSenha() {
@@ -256,7 +257,7 @@ function telaPin() {
   Array.from(document.body.children).forEach(function (e) { if (!e.classList.contains('toasts')) e.inert = true; });
   var t = document.createElement('div');
   t.className = 'pin';
-  t.innerHTML = '<div class="cx"><img class="marca-app" src="icones/icone-192.png" alt=""><h2>Digite seu PIN</h2><form>' + erroE() + campoE('6 números', 'name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" required') + '<button class="btn primary lg block" type="submit">Abrir</button></form><button class="btn block ghost" data-esq>Esqueci o PIN</button></div>';
+  t.innerHTML = '<div class="cx"><img class="marca-app" src="' + (S.marca && S.marca.logo || 'icones/icone-192.png') + '" alt=""><h2>Digite seu PIN</h2><form>' + erroE() + campoE('6 números', 'name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" required') + '<button class="btn primary lg block" type="submit">Abrir</button></form><button class="btn block ghost" data-esq>Esqueci o PIN</button></div>';
   document.body.appendChild(t);
   var form = $('form', t), c = form.elements.pin;
   c.focus();
@@ -282,6 +283,7 @@ async function iniciar(abertura) {
   if (String(cfg('MARCA_VERSAO', '')) !== String(S.marca && S.marca.versao || '')) carregarMarca(); else aplicarMarca();
   if (!location.hash || location.hash === '#') { history.replaceState(null, '', '#/painel'); }
   render();
+  Sinc.ligar();
   if (S.d.novidades && S.d.novidades.mostrar) mostrarNovidades(true);
 }
 async function comecar() {
@@ -361,7 +363,7 @@ ACT['pin'] = function () {
       var f = $('form', el), c = f.elements;
       async function salvar(pin) { await api('definirPin', { senha: c.senha ? c.senha.value : '', pin: pin }); u.tem_pin = !!pin; close(); render(); toast(pin ? 'PIN ligado.' : 'PIN desligado.'); }
       aoEnviar(f, 'Salvando…', async function () { if (!/^\d{6}$/.test(c.pin.value)) throw new Error('Digite o PIN de 6 números.'); await salvar(c.pin.value); });
-      if (u.tem_pin) $('#p0', el).onclick = function () { var b = this; certeza('Desligar o PIN?', ['Quem pegar este aparelho desbloqueado consegue abrir o Pátio.'], 'Desligar o PIN').then(function (ok) { if (ok) busy(b, function () { return salvar(''); }); }); };
+      if (u.tem_pin) $('#p0', el).onclick = function () { var b = this; certeza('Desligar o PIN?', ['Quem pegar este aparelho desbloqueado consegue abrir o app.'], 'Desligar o PIN').then(function (ok) { if (ok) busy(b, function () { return salvar(''); }); }); };
     }
   });
 };
@@ -370,7 +372,7 @@ ACT['aparelhos'] = function () {
   api('aparelhos').then(function (r) {
     var b = $('.m-b', m.el);
     b.innerHTML = '<div class="alist">' + r.map(function (x) { return '<div class="a"><div class="ic" style="background:var(--neutral-bg)">' + ic('celular', 'sm') + '</div><div class="tx"><b>' + esc(x.aparelho) + '</b><small>' + (x.atual ? 'Este aparelho' : 'Entrou em ' + dhBR(x.criadaEm)) + '</small></div>' + (x.atual ? '' : '<button class="btn sm danger" data-d="' + esc(x.id) + '">Desconectar</button>') + '</div>'; }).join('') + '</div>';
-    b.onclick = function (e) { var d = e.target.closest('[data-d]'); if (d) certeza('Desconectar este aparelho?', ['Ele sai do Pátio na hora.', 'Para usar de novo nele, será preciso entrar outra vez.'], 'Desconectar').then(function (ok) { if (ok) busy(d, function () { return api('desconectarAparelho', { id: d.dataset.d }).then(function () { d.closest('.a').remove(); toast('Aparelho desconectado.'); }); }); }); };
+    b.onclick = function (e) { var d = e.target.closest('[data-d]'); if (d) certeza('Desconectar este aparelho?', ['Ele sai do app na hora.', 'Para usar de novo nele, será preciso entrar outra vez.'], 'Desconectar').then(function (ok) { if (ok) busy(d, function () { return api('desconectarAparelho', { id: d.dataset.d }).then(function () { d.closest('.a').remove(); toast('Aparelho desconectado.'); }); }); }); };
   }).catch(function (e) { m.close(); erro(e); });
 };
 function mostrarNovidades(soNovas) {
@@ -385,7 +387,7 @@ ACT['novidades'] = function () { mostrarNovidades(false); };
 
 /* ---------------- Equipe ---------------- */
 function mensagemEquipe(login, senha) {
-  return 'Oi! Este é o seu acesso ao Pátio, o app da ' + nomeOficina() + '.\n\nAbra: ' + linkApp() + '#of=' + S.d.codigo_oficina + (login ? '\nUsuário: ' + login : '') + (senha ? '\nSenha provisória: ' + senha + '\n\nO app vai pedir para você criar a sua senha.' : '');
+  return 'Oi! Este é o seu acesso ao app da ' + nomeOficina() + '.\n\nAbra: ' + linkApp() + '#of=' + S.d.codigo_oficina + (login ? '\nUsuário: ' + login : '') + (senha ? '\nSenha provisória: ' + senha + '\n\nO app vai pedir para você criar a sua senha.' : '');
 }
 function telaConvite(login, senha) {
   if (!S.d.codigo_oficina) return;
