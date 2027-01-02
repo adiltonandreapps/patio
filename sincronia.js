@@ -19,7 +19,7 @@ var Sinc = (function () {
   /* Dá para redesenhar sem atrapalhar? */
   function livre() {
     var r = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'painel', a = document.activeElement;
-    return !S.editing && !modais.length && !$('.pin') && r !== 'venda' && r !== 'config' && !(a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+    return !S.editing && !PatioVoz.ocupado() && !modais.length && !$('.pin') && r !== 'venda' && r !== 'config' && !(a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
   function mostrar() {
     if (!pendente) return;

@@ -712,3 +712,25 @@ svg.g { stroke: none; }
 .opt > .est { margin-right: 10px; }
 /* no celular, as abas quebram em linhas: nenhuma fica cortada */
 @media (max-width: 720px) { .tabs { flex-wrap: wrap; overflow: visible; } }
+
+/* voz */
+.so-cel { display: none !important; }
+@media (max-width: 720px) { .so-pc { display: none; } .nav a.so-cel { display: flex !important; cursor: pointer; } }
+.mic { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.mic:hover { background: var(--neutral-bg); color: var(--text); }
+.inp-ic .mic svg, .mic svg { position: static; transform: none; color: inherit; }
+.com-mic > .inp { padding-right: 42px; }
+.txt-mic { position: relative; }
+.txt-mic .mic { top: auto; bottom: 7px; transform: none; }
+.cmd .m-h .mic { position: static; transform: none; flex: none; width: 38px; height: 38px; }
+.mic.ouvindo, .voz-mic.ouvindo { background: #c81e1e; color: #fff; animation: ouvindo 1.3s ease-out infinite; }
+@keyframes ouvindo { from { box-shadow: 0 0 0 0 rgba(200,30,30,.45); } to { box-shadow: 0 0 0 14px rgba(200,30,30,0); } }
+@media (min-width: 721px) { .voz { width: 440px; } }
+.voz-mic { display: grid; place-items: center; width: 84px; height: 84px; margin: 6px auto 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.voz-mic svg { width: 36px; height: 36px; }
+.voz-t { min-height: 54px; margin: 16px 0 10px; text-align: center; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.voz-t.ruim { font-size: 15px; color: var(--bad); }
+.voz-ex { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.voz-ex small { width: 100%; text-align: center; color: var(--muted); }
+.voz-ex span { padding: 6px 10px; border-radius: 8px; background: var(--neutral-bg); font-size: 13.5px; }
+@media (prefers-reduced-motion: reduce) { .mic.ouvindo, .voz-mic.ouvindo { animation: none; outline: 3px solid var(--bad-bg); } }

@@ -338,6 +338,7 @@ function initCampos(root) {
     });
   });
   initCombos(root);
+  PatioVoz.colocar(root);
 }
 
 /* ---------------- Combobox ---------------- */
@@ -528,8 +529,9 @@ function montarShell() {
     '<div class="main">' + (S.demo ? '<div class="faixa"><b>Demonstração.</b> Dados de exemplo: nada aqui é gravado. <button data-act="sair-demo">Sair da demonstração</button></div>' : '') + '<header class="top" id="top"><button class="iconbtn menu-btn" data-act="abrir-nav" aria-label="Abrir menu">' + ic('menu') + '</button>' +
     '<h1 id="ttl"></h1><div class="sp"></div>' +
     '<button class="searchbtn" data-act="busca" aria-label="Buscar">' + ic('search', 'sm') + '<span class="lbl">Buscar cliente, placa, OS…</span><kbd>Ctrl K</kbd></button>' +
+    '<button class="iconbtn sinc" data-act="falar" title="Falar em vez de digitar" aria-label="Falar com o app">' + ic('mic') + '<span class="lbl">Falar</span></button>' +
     '<button class="iconbtn sinc" id="sinc" data-act="sincronizar" data-busy-text=" " title="Sincronizar agora" aria-label="Sincronizar agora">' + ic('refresh') + '<span class="lbl">Sincronizar</span></button>' +
-    '<button class="iconbtn" data-act="tema" title="Tema claro/escuro" aria-label="Alternar tema">' + ic(LS.get('tema', 'light') === 'dark' ? 'sun' : 'moon') + '</button>' +
+    '<button class="iconbtn so-pc" data-act="tema" title="Tema claro/escuro" aria-label="Alternar tema">' + ic(LS.get('tema', 'light') === 'dark' ? 'sun' : 'moon') + '</button>' +
     '</header><main class="content" id="view"></main></div></div>' +
     '<nav class="bnav" id="bnav" aria-label="Navegação rápida"></nav>';
   window.addEventListener('scroll', function () { var t = $('#top'); if (t) t.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
@@ -551,7 +553,7 @@ function desenharNav(rota) {
       var b = badges[i[0]];
       if (i[0] === 'caixa') return '<a href="#/caixa" class="' + (rota === 'caixa' ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + (vendasNoCaixa().length ? '<span class="count warn" title="Vendas para receber">' + vendasNoCaixa().length + '</span>' : '') + '<span class="count' + (S.d.caixa_aberto ? '' : ' warn') + '" style="' + (S.d.caixa_aberto ? 'background:#15803d' : '') + '">' + (S.d.caixa_aberto ? 'aberto' : 'fechado') + '</span></a>';
       return '<a href="#/' + i[0] + '" class="' + (rota === i[0] ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + (b ? '<span class="count' + (i[0] === 'estoque' ? ' warn' : '') + '">' + b + '</span>' : '') + '</a>';
-    }).join('') + '</div>';
+    }).join('') + (g.g === 'Sistema' ? '<a class="so-cel" role="button" tabindex="0" data-act="tema-menu">' + ic(LS.get('tema', 'light') === 'dark' ? 'sun' : 'moon') + '<span>' + (LS.get('tema', 'light') === 'dark' ? 'Tela clara' : 'Tela escura') + '</span></a>' : '') + '</div>';
   }).join('');
   olharNav();
   var bn = [['painel', 'Painel', 'home'], ['os', 'OS', 'wrench'], null, ['clientes', 'Clientes', 'users'], ['menu', 'Menu', 'menu']];
@@ -650,7 +652,7 @@ document.addEventListener('click', function (e) {
 });
 
 /* ---------------- Busca global ---------------- */
-function buscaGlobal() {
+function buscaGlobal(texto) {
   var m = modal({
     cls: 'cmd', body: '<div id="bg-res"></div>',
     onMount: function (el, close) {
@@ -700,8 +702,10 @@ function buscaGlobal() {
         if (e.key === 'Enter' && o[sel]) abrir(+o[sel].dataset.i);
       });
       res.addEventListener('click', function (e) { var o = e.target.closest('.opt[data-i]'); if (o) abrir(+o.dataset.i); });
+      if (PatioVoz.tem()) { PatioVoz.botao(q, h); h.insertBefore(h.lastChild, $('.iconbtn', h)); }
+      if (texto) q.value = texto;
       draw();
-      setTimeout(function () { q.focus(); }, 30);
+      setTimeout(function () { if (!texto || window.innerWidth > 720) q.focus(); }, 30);
     }
   });
 }
