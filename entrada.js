@@ -87,7 +87,7 @@ function telaEntrar(msg) {
 function telaEquipe(msg) {
   var of = Memoria.ler('oficina');
   moldura('<h2>Entrar na oficina</h2><form>' + erroE(msg) +
-    campoE('Código da oficina', 'name="oficina" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required value="' + esc(of) + '"', of ? '' : 'O dono tem este código em Configurações, Usuários.') +
+    campoE('Código da oficina', 'name="oficina" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required value="' + esc(of) + '"', of ? '' : 'O dono tem este código em Minha conta, Funcionários.') +
     campoE('Usuário', 'name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required') + campoE('Senha', 'name="senha" type="password" autocomplete="current-password" required') +
     '<label class="marcar"><input type="checkbox" name="manter" checked> Manter conectado neste aparelho</label>' +
     '<button class="btn primary lg block" type="submit">Entrar</button><p class="hint">Esqueceu a senha? Peça ao dono da oficina para criar uma nova.</p></form><button class="btn block ghost" data-act="voltar-entrada">Sou o dono da oficina</button>');
@@ -338,6 +338,7 @@ VIEWS.conta = {
       title: 'Minha conta',
       html: '<div class="conta"><div class="card"><div class="card-b"><div class="pick"><div class="ava">' + esc(iniciais(u.nome)) + '</div><div class="tx"><b>' + esc(u.nome) + '</b><small>' + esc(u.login) + ' · ' + esc(S.d.perfis[u.perfil_id]) + '</small></div></div><div class="alist" style="margin-top:12px">' +
         (adm && l ? linha('licenca', 'card', 'Assinatura', esc(nomeLicenca(l)) + (l.validade ? ' até ' + dBR(l.validade) : '')) : '') +
+        (pode('USUARIOS', 'LER') ? linha('funcionarios', 'users', 'Funcionários', pode('USUARIOS', 'CRIAR') ? 'Adicione quem vende e atende, ou troque a senha' : 'Veja quem usa o app') : '') +
         (u.dono || S.demo ? '' : linha('senha', 'lock', 'Trocar minha senha', 'Desconecta seus outros aparelhos')) +
         (S.demo ? '' : linha('pin', 'shield', 'PIN para abrir o app', u.tem_pin ? 'Ligado' : 'Desligado. Trave o app com 6 números') + linha('aparelhos', 'celular', 'Aparelhos conectados', 'Veja e desconecte')) +
         '</div></div></div><div class="card"><div class="card-b"><div class="alist"><a class="a lin" href="manual.html" target="_blank"><span class="ic" style="background:var(--neutral-bg)">' + ic('livro', 'sm') + '</span><span class="tx"><b>Manual</b><small>Passo a passo com imagens</small></span>' + ic('right', 'sm') + '</a>' +
@@ -345,6 +346,7 @@ VIEWS.conta = {
     };
   }
 };
+ACT['funcionarios'] = function () { go('config/usuarios'); };
 ACT['senha'] = function () {
   modal({ title: 'Trocar minha senha', body: '<form class="pilha">' + CAMPOS_SENHA() + '<button class="btn primary block" type="submit">Salvar senha nova</button></form>',
     onMount: function (el, close) { aoEnviar($('form', el), 'Salvando…', async function (c) { await trocarSenha(c); close(); toast('Senha trocada. Seus outros aparelhos foram desconectados.'); }); } });

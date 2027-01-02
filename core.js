@@ -39,7 +39,7 @@ var Core = (function () {
     ITENS_ORCAMENTO: ['id_item_orcamento', 'id_orcamento', 'tipo_item', 'id_referencia', 'codigo_historico', 'descricao_historica', 'quantidade', 'valor_unitario_historico', 'desconto_unitario', 'valor_total_item'],
     ORDENS_SERVICO: ['id_ordem_servico', 'numero_sequencial', 'id_orcamento_origem', 'id_cliente', 'id_veiculo', 'km_entrada', 'id_mecanico_responsavel', 'data_entrada', 'previsao_entrega', 'data_conclusao', 'status', 'obs_internas', 'obs_cliente', 'valor_total_final', 'criado_em', 'tipo', 'descricao_problema', 'diagnostico', 'subtotal_servicos', 'subtotal_produtos', 'valor_desconto', 'valor_acrescimo', 'status_pagamento', 'atualizado_em', 'id_atendente'],
     ITENS_ORDEM_SERVICO: ['id_item_os', 'id_ordem_servico', 'tipo_item', 'id_referencia', 'descricao_historica', 'quantidade', 'valor_unitario', 'valor_total', 'status_execucao', 'codigo_historico', 'desconto_unitario'],
-    PAGAMENTOS: ['id_pagamento', 'id_ordem_servico', 'forma_pagamento', 'parcela_atual', 'total_parcelas', 'valor_parcela', 'data_vencimento', 'data_pagamento', 'status', 'id_usuario_recebimento', 'valor_recebido', 'valor_troco', 'criado_em', 'id_caixa', 'forma_recebimento', 'txid', 'estornado_em'],
+    PAGAMENTOS: ['id_pagamento', 'id_ordem_servico', 'forma_pagamento', 'parcela_atual', 'total_parcelas', 'valor_parcela', 'data_vencimento', 'data_pagamento', 'status', 'id_usuario_recebimento', 'valor_recebido', 'valor_troco', 'criado_em', 'id_caixa', 'forma_recebimento', 'txid', 'estornado_em', 'descricao', 'id_cliente', 'documento', 'obs', 'id_grupo'],
     CAIXA: ['id_caixa', 'numero', 'status', 'aberto_em', 'aberto_por', 'saldo_inicial', 'fechado_em', 'fechado_por', 'esperado_dinheiro', 'contado_dinheiro', 'diferenca', 'resumo_json', 'observacao'],
     ARQUIVOS: ['id_arquivo', 'chave', 'parte', 'dados', 'atualizado_em'],
     CAIXA_MOVIMENTOS: ['id_movimento', 'id_caixa', 'tipo', 'valor', 'motivo', 'data_hora', 'usuario'],
@@ -62,7 +62,7 @@ var Core = (function () {
     ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta', PROMOCOES: 'id_promocao', MENSAGENS: 'id_mensagem'
   };
 
-  var VERSAO = '2.3'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.4'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
@@ -856,6 +856,10 @@ var Core = (function () {
       status: 'PAGO', data_pagamento: hoje(store), id_usuario_recebimento: ctx.user.nome, id_caixa: caixaParaRecebimento(ctx), forma_recebimento: fr, txid: fr === 'PIX' ? str(d.txid, 25) : '',
       valor_recebido: p.valor_parcela
     });
+    if (!p.id_ordem_servico) { // lançamento avulso
+      ctx.log('PAGAMENTOS', 'RECEBER', 'Conta recebida: ' + p.descricao + ', ' + num(p.valor_parcela).toFixed(2) + ' via ' + FORMAS[fr]);
+      return { pagamento: salvo };
+    }
     var resto = store.all('PAGAMENTOS').filter(function (x) { return x.id_ordem_servico === p.id_ordem_servico && x.status === 'PENDENTE'; });
     if (!resto.length) store.update('ORDENS_SERVICO', p.id_ordem_servico, { status_pagamento: 'PAGO' });
     var os = byId(store, 'ORDENS_SERVICO', p.id_ordem_servico);
@@ -1720,6 +1724,63 @@ var Core = (function () {
   }
 
   /* ================================================================
+   * CONTAS A RECEBER AVULSAS: ficam em PAGAMENTOS, sem id_ordem_servico.
+   * Assim o recebimento, o caixa e os relatórios são os mesmos das vendas.
+   * ================================================================ */
+  function avulsaAberta(ctx, id) {
+    var p = must(ctx.store, 'PAGAMENTOS', id, 'Conta');
+    if (p.id_ordem_servico) throw Erro('Esta parcela veio de uma OS ou venda. Mude por lá.');
+    return p;
+  }
+  function salvarReceber(ctx, d) {
+    var store = ctx.store, e = d.conta || {}, agora = store.now(), atual = e.id_pagamento ? avulsaAberta(ctx, e.id_pagamento) : null;
+    ctx.exige('PAGAMENTOS', atual ? 'ATUALIZAR' : 'CRIAR');
+    if (atual && atual.status !== 'PENDENTE') throw Erro('Só dá para editar conta em aberto.');
+    var c = { descricao: str(e.descricao, 150), id_cliente: str(e.id_cliente, 60), documento: str(e.documento, 60), obs: str(e.obs, 500), valor_parcela: r2(num(e.valor)), data_vencimento: str(e.data_vencimento, 10) };
+    if (c.id_cliente) must(store, 'CLIENTES', c.id_cliente, 'Cliente');
+    if (!c.descricao) throw Erro('Escreva o que é esta conta.');
+    if (!(c.valor_parcela > 0)) throw Erro('Informe o valor da conta.');
+    if (!dataValida(c.data_vencimento)) throw Erro('Informe a data de vencimento.');
+    var outras = store.all('PAGAMENTOS').filter(function (x) { return !x.id_ordem_servico && (x.status === 'PENDENTE' || x.status === 'PAGO') && x.id_pagamento !== (atual && atual.id_pagamento); });
+    if (c.documento && !(atual && String(atual.documento) === c.documento)) {
+      var doc = outras.filter(function (x) { return String(x.id_cliente) === c.id_cliente && String(x.documento) === c.documento; })[0];
+      if (doc) throw Erro('O documento ' + c.documento + ' já foi lançado: ' + doc.descricao + '.');
+    }
+    var n = atual ? 1 : Math.max(1, Math.min(60, Math.round(num(d.vezes) || 1))), parcelado = d.modo === 'PARCELAS', cent = Math.round(c.valor_parcela * 100), grupo = n > 1 ? store.uuid() : '', novas = [];
+    for (var i = 0; i < n; i++) {
+      var x = Object.assign({}, c, { valor_parcela: n > 1 && parcelado ? (Math.floor(cent / n) + (i < cent % n ? 1 : 0)) / 100 : c.valor_parcela, data_vencimento: maisMeses(c.data_vencimento, i) });
+      if (!(x.valor_parcela > 0)) throw Erro('Valor pequeno demais para tantas parcelas.');
+      var rep = !d.confirmado && outras.filter(function (y) { return String(y.id_cliente) === x.id_cliente && nomeIgual(y.descricao, x.descricao) && Math.abs(num(y.valor_parcela) - x.valor_parcela) < 0.005 && String(y.data_vencimento) === x.data_vencimento; })[0];
+      if (rep) throw Parecido('Já existe uma conta igual: ' + rep.descricao + ', ' + r2(rep.valor_parcela).toFixed(2).replace('.', ',') + ', vence ' + String(rep.data_vencimento).split('-').reverse().join('/') + '. É outra mesmo?', rep.id_pagamento);
+      novas.push(Object.assign(x, { id_pagamento: novoId(store, 'PAGAMENTOS'), id_ordem_servico: '', forma_pagamento: 'A_PRAZO', parcela_atual: i + 1, total_parcelas: n, data_pagamento: '', status: 'PENDENTE', id_usuario_recebimento: '', valor_recebido: '', valor_troco: '', criado_em: agora, id_caixa: '', forma_recebimento: '', txid: '', id_grupo: grupo }));
+    }
+    if (atual) novas = [store.update('PAGAMENTOS', atual.id_pagamento, c)]; else store.insertMany('PAGAMENTOS', novas);
+    ctx.log('PAGAMENTOS', atual ? 'ATUALIZAR' : 'CRIAR', 'Conta a receber: ' + c.descricao + (n > 1 ? ' (' + n + 'x)' : '') + ', ' + c.valor_parcela.toFixed(2));
+    return { pagamentos: novas };
+  }
+  function cancelarReceber(ctx, d) {
+    ctx.exige('PAGAMENTOS', 'EXCLUIR');
+    var store = ctx.store, p = avulsaAberta(ctx, d.id), agora = store.now();
+    if (p.status !== 'PENDENTE') throw Erro('Só dá para cancelar conta em aberto.');
+    var alvo = d.escopo === 'PROXIMAS' && p.id_grupo ? store.all('PAGAMENTOS').filter(function (x) { return x.id_grupo === p.id_grupo && x.status === 'PENDENTE' && String(x.data_vencimento) >= String(p.data_vencimento); }) : [p];
+    var feitas = alvo.map(function (x) { return store.update('PAGAMENTOS', x.id_pagamento, { status: 'CANCELADO', estornado_em: agora }); });
+    ctx.log('PAGAMENTOS', 'CANCELAR', 'Conta(s) a receber cancelada(s) ' + feitas.length + ': ' + p.descricao);
+    return { pagamentos: feitas };
+  }
+  /* O recebimento antigo vira estorno, para não mudar caixa já fechado, e a conta volta como uma nova em aberto. */
+  function desfazerReceber(ctx, d) {
+    ctx.exige('PAGAMENTOS', 'EXCLUIR');
+    var store = ctx.store, p = avulsaAberta(ctx, d.id), agora = store.now(), cx = caixaAberto(store);
+    if (p.status !== 'PAGO') throw Erro('Esta conta não foi recebida.');
+    var volta = Object.assign({}, p, { id_pagamento: novoId(store, 'PAGAMENTOS'), status: 'PENDENTE', data_pagamento: '', id_usuario_recebimento: '', valor_recebido: '', id_caixa: '', forma_recebimento: '', txid: '' });
+    if (formaEfetiva(p) === 'DINHEIRO' && cx && p.id_caixa !== cx.id_caixa) store.insert('CAIXA_MOVIMENTOS', { id_movimento: novoId(store, 'CAIXA_MOVIMENTOS'), id_caixa: cx.id_caixa, tipo: 'SANGRIA', valor: num(p.valor_parcela), motivo: 'Recebimento desfeito: ' + str(p.descricao, 120), data_hora: agora, usuario: ctx.user.nome });
+    var velha = store.update('PAGAMENTOS', p.id_pagamento, { status: 'ESTORNADO', estornado_em: agora });
+    store.insert('PAGAMENTOS', volta);
+    ctx.log('PAGAMENTOS', 'DESFAZER', 'Recebimento desfeito: ' + p.descricao);
+    return { pagamentos: [velha, volta] };
+  }
+
+  /* ================================================================
    * DESPACHO DE AÇÕES
    * ================================================================ */
   var ACOES_API = {
@@ -1736,6 +1797,9 @@ var Core = (function () {
     'pagar.baixar': { fn: baixarPagar },
     'pagar.desfazer': { fn: desfazerPagar },
     'pagar.cancelar': { fn: cancelarPagar },
+    'receber.salvar': { fn: salvarReceber },
+    'receber.cancelar': { fn: cancelarReceber },
+    'receber.desfazer': { fn: desfazerReceber },
     'msg.registrar': { fn: registrarMensagem },
     'msg.desfazer': { fn: desfazerMensagem },
     'cliente.aceite': { fn: aceiteCliente },

@@ -47,6 +47,9 @@ var Demo = (function () {
     ['ABERTA', 'ABERTA', 'EM_EXECUCAO', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].forEach(function (s, i) { dia(-i * .4); var o = os(i + 1); if (s !== 'ABERTA') faz('os.status', { id: o.id_ordem_servico, status: s }); });
     dia(0); faz('venda.rapida', { itens: [{ tipo_item: 'PRODUTO', id_referencia: pr[0].id_produto, quantidade: 1, valor_unitario: pr[0].preco_venda }], pagamentos: [{ forma_pagamento: 'DINHEIRO', valor: pr[0].preco_venda }] });
     [2, 5].forEach(function (n) { faz('orc.salvar', { orcamento: { id_cliente: cs[n].id_cliente, id_veiculo: vs[n].id_veiculo, descricao_problema: 'Orçamento de revisão', condicoes_pagamento: 'Pix ou cartão em até 3x' }, itens: itens(n + 5) }); });
+    faz('receber.salvar', { conta: { descricao: 'Aluguel do box 2', id_cliente: cs[6].id_cliente, valor: 600, data_vencimento: emDias(5) }, vezes: 3, modo: 'MENSAL' });
+    faz('receber.salvar', { conta: { descricao: 'Venda de sucata', valor: 280, data_vencimento: emDias(-3) } });
+    faz('pagar.salvar', { conta: { descricao: 'Aluguel do galpão', categoria: 'ALUGUEL', valor: 1500, data_vencimento: emDias(4) } });
     faz('promo.salvar', { promocao: { titulo: 'Troca de óleo com filtro grátis', texto: 'Trocando o óleo nesta semana, o filtro é por nossa conta.', valida_ate: emDias(7) } });
   }
   return {

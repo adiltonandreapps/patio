@@ -465,7 +465,7 @@ function pixBoxHTML(valor, txid) {
 /* ---------------- Status ---------------- */
 var ST_OS = { ABERTA: ['info', 'Aberta'], EM_EXECUCAO: ['violet', 'Em execução'], AGUARDANDO_PECA: ['warn', 'Aguardando peça'], PRONTA: ['ok', 'Pronta p/ entrega'], ENTREGUE: ['', 'Entregue'], CANCELADA: ['bad', 'Cancelada'] };
 var ST_ORC = { ORCAMENTO: ['info', 'Em aberto'], APROVADO: ['ok', 'Aprovado'], REPROVADO: ['bad', 'Reprovado'], CANCELADO: ['', 'Cancelado'], CONVERTIDO: ['violet', 'Virou OS'], VENCIDO: ['warn', 'Vencido'] };
-var ST_PAG = { PAGO: ['ok', 'Pago'], PENDENTE: ['warn', 'A receber'], ESTORNADO: ['', 'Estornado'], VENCIDO: ['bad', 'Vencido'], PARCIAL: ['warn', 'Parcial'] };
+var ST_PAG = { PAGO: ['ok', 'Pago'], PENDENTE: ['warn', 'A receber'], ESTORNADO: ['', 'Estornado'], VENCIDO: ['bad', 'Vencido'], CANCELADO: ['', 'Cancelado'], PARCIAL: ['warn', 'Parcial'] };
 var ST_FIS = { AUTORIZADO: ['ok', 'Autorizado'], PROCESSANDO: ['info', 'Processando'], REJEITADO: ['bad', 'Rejeitado'], CANCELADO: ['', 'Cancelado'], DENEGADO: ['bad', 'Denegado'] };
 function pill(map, k) { var s = map[k] || ['', k || '—']; return '<span class="pill ' + s[0] + '">' + esc(s[1]) + '</span>'; }
 function stOrc(o) { return o.status === 'ORCAMENTO' && o.data_validade && String(o.data_validade).slice(0, 10) < hoje() ? 'VENCIDO' : o.status; }
@@ -489,10 +489,10 @@ function contraste(hex) {
    Parte 2: login, layout, navegação e busca global
    ===================================================================== */
 var NAV = [
-  { g: 'Visão geral', itens: [['painel', 'Painel', 'home']] },
-  { g: 'Atendimento', itens: [['os', 'Ordens de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamentos', 'Orçamentos', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO', 'CRIAR'], ['caixa', 'Caixa', 'cash', 'PAGAMENTOS'], ['mensagens', 'Mensagens', 'chat', 'CLIENTES', 'ATUALIZAR']] },
-  { g: 'Cadastros', itens: [['clientes', 'Clientes', 'users', 'CLIENTES'], ['veiculos', 'Veículos', 'car', 'VEICULOS'], ['catalogo', 'Serviços e peças', 'tag', 'PRODUTOS'], ['fornecedores', 'Fornecedores', 'truck', 'FORNECEDORES']] },
-  { g: 'Gestão', itens: [['estoque', 'Estoque', 'stock', 'ESTOQUE'], ['financeiro', 'Financeiro', 'wallet', 'PAGAMENTOS'], ['fiscal', 'Fiscal', 'receipt', 'FISCAL']] },
+  { g: '', itens: [['painel', 'Painel', 'home']] },
+  { g: 'Atendimento', itens: [['os', 'Ordens de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamentos', 'Orçamentos', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO', 'CRIAR'], ['mensagens', 'Mensagens', 'chat', 'CLIENTES', 'ATUALIZAR']] },
+  { g: 'Dinheiro', itens: [['caixa', 'Caixa', 'cash', 'PAGAMENTOS'], ['financeiro', 'Financeiro', 'wallet', 'PAGAMENTOS'], ['fiscal', 'Fiscal', 'receipt', 'FISCAL']] },
+  { g: 'Cadastros', itens: [['clientes', 'Clientes', 'users', 'CLIENTES'], ['veiculos', 'Veículos', 'car', 'VEICULOS'], ['catalogo', 'Serviços e peças', 'tag', 'PRODUTOS'], ['estoque', 'Estoque', 'stock', 'ESTOQUE'], ['fornecedores', 'Fornecedores', 'truck', 'FORNECEDORES']] },
   { g: 'Sistema', itens: [['config', 'Configurações', 'sliders', 'CONFIGURACOES'], ['auditoria', 'Auditoria', 'history', 'AUDITORIA'], ['conta', 'Minha conta', 'user']] }
 ];
 
@@ -501,8 +501,8 @@ function montarShell() {
   document.getElementById('root').innerHTML =
     '<div class="app"><aside class="side" aria-label="Menu principal">' +
     '<div class="brand">' + logoMark(nome).replace('class="brand-mark', 'data-auto="1" class="brand-mark') + '<div style="min-width:0"><b>' + esc(nome) + '</b><span>Gestão de oficina</span></div></div>' +
-    '<nav class="nav" id="nav"></nav>' +
-    '<div class="side-foot"><button class="credit" data-act="sobre">v' + esc(CREDITOS.versao) + ' · Desenvolvido por <b>' + esc(CREDITOS.nome) + '</b></button><div class="me"><div class="avatar">' + esc(iniciais(u.nome)) + '</div><div><b>' + esc(u.nome) + '</b><span>' + esc(S.d.perfis[u.perfil_id] || u.perfil_id) + '</span></div>' +
+    '<nav class="nav" id="nav"></nav><button class="nav-mais" id="nav-mais" data-act="nav-mais" hidden>Ver mais ' + ic('down', 'sm') + '</button>' +
+    '<div class="side-foot"><div class="me"><div class="avatar">' + esc(iniciais(u.nome)) + '</div><div><b>' + esc(u.nome) + '</b><span>' + esc(S.d.perfis[u.perfil_id] || u.perfil_id) + '</span></div>' +
     '<button data-act="go" data-to="conta" title="Minha conta" aria-label="Minha conta">' + ic('user', 'sm') + '</button><button data-act="sair" title="Sair" aria-label="Sair">' + ic('logout', 'sm') + '</button></div></div></aside>' +
     '<div class="scrim" data-act="fechar-nav"></div>' +
     '<div class="main">' + (S.demo ? '<div class="faixa"><b>Demonstração.</b> Dados de exemplo: nada aqui é gravado. <button data-act="sair-demo">Sair da demonstração</button></div>' : '') + '<header class="top" id="top"><button class="iconbtn menu-btn" data-act="abrir-nav" aria-label="Abrir menu">' + ic('menu') + '</button>' +
@@ -512,20 +512,25 @@ function montarShell() {
     '</header><main class="content" id="view"></main></div></div>' +
     '<nav class="bnav" id="bnav" aria-label="Navegação rápida"></nav>';
   window.addEventListener('scroll', function () { var t = $('#top'); if (t) t.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
+  $('#nav').addEventListener('scroll', olharNav, { passive: true });
 }
 
+/* O menu não coube na tela? Mostra o botão Ver mais, para ninguém achar que acabou ali. */
+function olharNav() { var n = $('#nav'), b = $('#nav-mais'); if (n && b) b.hidden = n.scrollHeight - n.scrollTop - n.clientHeight < 24; }
+window.addEventListener('resize', olharNav);
 function desenharNav(rota) {
   var r = S.d.resumo || {};
   var badges = { os: (r.os_por_status ? r.os_por_status.ABERTA + r.os_por_status.EM_EXECUCAO + r.os_por_status.AGUARDANDO_PECA + r.os_por_status.PRONTA : 0), orcamentos: r.orcamentos_abertos, estoque: r.estoque_baixo, mensagens: PatioMsg.pendentes() };
   $('#nav').innerHTML = NAV.map(function (g) {
     var it = g.itens.filter(function (i) { return !i[3] || pode(i[3], i[4] || 'LER'); });
     if (!it.length) return '';
-    return '<div class="nav-group"><small>' + g.g + '</small>' + it.map(function (i) {
+    return '<div class="nav-group">' + (g.g ? '<small>' + g.g + '</small>' : '') + it.map(function (i) {
       var b = badges[i[0]];
       if (i[0] === 'caixa') return '<a href="#/caixa" class="' + (rota === 'caixa' ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span><span class="count' + (S.d.caixa_aberto ? '' : ' warn') + '" style="' + (S.d.caixa_aberto ? 'background:#15803d' : '') + '">' + (S.d.caixa_aberto ? 'aberto' : 'fechado') + '</span></a>';
       return '<a href="#/' + i[0] + '" class="' + (rota === i[0] ? 'on' : '') + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + (b ? '<span class="count' + (i[0] === 'estoque' ? ' warn' : '') + '">' + b + '</span>' : '') + '</a>';
     }).join('') + '</div>';
   }).join('');
+  olharNav();
   var bn = [['painel', 'Painel', 'home'], ['os', 'OS', 'wrench'], null, ['clientes', 'Clientes', 'users'], ['menu', 'Menu', 'menu']];
   $('#bnav').innerHTML = bn.map(function (b) {
     if (!b) return '<button data-act="novo-menu" aria-label="Novo"><span class="fab">' + ic('plus', 'lg') + '</span></button>';
@@ -588,16 +593,17 @@ var ACT = {
   'sair-demo': function () { sair(); },
   'sair': function () { confirmar('Sair do sistema?', 'Você precisará entrar novamente.', { ok: 'Sair' }).then(function (ok) { if (ok) sair(); }); },
   'abrir-nav': function () { document.body.classList.add('nav-open'); },
+  'nav-mais': function () { var n = $('#nav'); n.scrollBy({ top: n.clientHeight * .8, behavior: 'smooth' }); },
   'fechar-nav': function () { document.body.classList.remove('nav-open'); },
   'tema': function (d, el) { var t = LS.get('tema', 'light') === 'dark' ? 'light' : 'dark'; LS.set('tema', t); aplicarTema(); el.innerHTML = ic(t === 'dark' ? 'sun' : 'moon'); },
   'busca': function () { buscaGlobal(); },
   'go': function (d) { go(d.to); },
   'novo-menu': function () {
-    var ops = [['os/nova', 'Nova ordem de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamento/novo', 'Novo orçamento', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO'], ['#cliente', 'Novo cliente', 'users', 'CLIENTES']]
+    var ops = [['os/nova', 'Nova ordem de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamento/novo', 'Novo orçamento', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO'], ['#cliente', 'Novo cliente', 'users', 'CLIENTES'], ['#pagar', 'Conta a pagar', 'wallet', 'CONTAS_PAGAR'], ['#receber', 'Conta a receber', 'cash', 'PAGAMENTOS']]
       .filter(function (o) { return pode(o[3], 'CRIAR'); });
     var m = modal({
       title: 'Criar', body: '<div class="quick" style="grid-template-columns:1fr 1fr">' + ops.map(function (o) { return '<button data-to="' + o[0] + '"><span class="ic">' + ic(o[2]) + '</span>' + o[1] + '</button>'; }).join('') + '</div>',
-      onMount: function (el, close) { $$('[data-to]', el).forEach(function (b) { b.onclick = function () { close(); if (b.dataset.to === '#cliente') formCliente(); else go(b.dataset.to); }; }); }
+      onMount: function (el, close) { $$('[data-to]', el).forEach(function (b) { b.onclick = function () { close(); if (b.dataset.to === '#cliente') formCliente(); else if (b.dataset.to === '#pagar') ACT['pagar-nova'](); else if (b.dataset.to === '#receber') ACT['rec-nova'](); else go(b.dataset.to); }; }); }
     });
   }
 };
@@ -800,8 +806,8 @@ VIEWS.painel = {
       alertas.push('<div class="a"><div class="ic" style="background:var(--warn-bg);color:var(--warn)">' + ic('box', 'sm') + '</div><div class="tx"><b>' + esc(p.nome) + '</b><small>Estoque ' + nint(p.estoque_atual) + ' · mínimo ' + nint(p.estoque_minimo) + '</small></div><button class="btn sm" data-act="go" data-to="estoque">Repor</button></div>');
     });
     if (pode('PAGAMENTOS', 'LER')) S.d.pagamentos.filter(function (p) { return stPag(p) === 'VENCIDO'; }).slice(0, 3).forEach(function (p) {
-      var o = by('ordens', 'id_ordem_servico', p.id_ordem_servico) || {}, c = cliente(o.id_cliente) || {};
-      alertas.push('<div class="a"><div class="ic" style="background:var(--bad-bg);color:var(--bad)">' + ic('wallet', 'sm') + '</div><div class="tx"><b>' + esc(c.nome_razao || 'Cliente') + ' · ' + brl(p.valor_parcela) + '</b><small>Parcela vencida em ' + dBR(p.data_vencimento) + '</small></div><button class="btn sm" data-act="go" data-to="financeiro">Ver</button></div>');
+      var g = PatioReceber.origem(p);
+      alertas.push('<div class="a"><div class="ic" style="background:var(--bad-bg);color:var(--bad)">' + ic('wallet', 'sm') + '</div><div class="tx"><b>' + esc(g.nome) + ' · ' + brl(p.valor_parcela) + '</b><small>Parcela vencida em ' + dBR(p.data_vencimento) + '</small></div><button class="btn sm" data-act="fin" data-a="PEN">Ver</button></div>');
     });
     if (r.pagar && (r.pagar.vencidas || r.pagar.hoje)) alertas.unshift('<div class="a"><div class="ic" style="background:var(--bad-bg);color:var(--bad)">' + ic('wallet', 'sm') + '</div><div class="tx"><b>Contas a pagar: ' + brl(r.pagar.valor_vencidas + r.pagar.valor_hoje) + '</b><small>' + [r.pagar.vencidas ? r.pagar.vencidas + ' vencida(s)' : '', r.pagar.hoje ? r.pagar.hoje + ' vence(m) hoje' : ''].filter(Boolean).join(' · ') + '</small></div><button class="btn sm" data-act="pagar-ver">Ver</button></div>');
     else if (r.pagar && r.pagar.semana) alertas.push('<div class="a"><div class="ic" style="background:var(--warn-bg);color:var(--warn)">' + ic('wallet', 'sm') + '</div><div class="tx"><b>Contas a pagar nos próximos 7 dias</b><small>' + r.pagar.semana + ' conta(s) · ' + brl(r.pagar.valor_semana) + '</small></div><button class="btn sm" data-act="pagar-ver">Ver</button></div>');
@@ -817,8 +823,8 @@ VIEWS.painel = {
         '<div class="page-intro"><div><h2>' + saud + ', ' + esc(String(u.nome).split(' ')[0]) + '</h2><p>' + dataLonga + '</p></div><div class="sp"></div>' +
         '<button class="btn" data-act="atualizar">' + ic('refresh', 'sm') + 'Atualizar</button></div>' + PatioMsg.painel() +
         '<div class="grid g-kpi">' +
-        (verFin ? '<div class="card kpi hero link" data-act="go" data-to="financeiro"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Faturamento do mês</div><div class="val">' + brl(r.faturamento_mes) + '</div><div class="sub">Hoje: ' + brl(r.faturamento_hoje) + ' · ticket médio ' + brl(r.ticket_medio) + '</div></div>'
-          + '<div class="card kpi link" data-act="go" data-to="financeiro"><div class="lbl"><span class="ic">' + ic('wallet', 'sm') + '</span>A receber</div><div class="val">' + brl(r.a_receber) + '</div><div class="sub">' + (r.vencidas ? '<span style="color:var(--bad);font-weight:600">' + r.vencidas + ' parcela(s) vencida(s)</span>' : 'Nenhuma parcela vencida') + '</div></div>'
+        (verFin ? '<div class="card kpi hero link" data-act="fin" data-a="REC"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Faturamento do mês</div><div class="val">' + brl(r.faturamento_mes) + '</div><div class="sub">Hoje: ' + brl(r.faturamento_hoje) + ' · ticket médio ' + brl(r.ticket_medio) + '</div></div>'
+          + '<div class="card kpi link" data-act="fin" data-a="PEN"><div class="lbl"><span class="ic">' + ic('wallet', 'sm') + '</span>A receber</div><div class="val">' + brl(r.a_receber) + '</div><div class="sub">' + (r.vencidas ? '<span style="color:var(--bad);font-weight:600">' + r.vencidas + ' parcela(s) vencida(s)</span>' : 'Nenhuma parcela vencida') + '</div></div>'
           : '<div class="card kpi hero"><div class="lbl"><span class="ic">' + ic('wrench', 'sm') + '</span>Na oficina agora</div><div class="val">' + ativos.filter(function (o) { return ['ABERTA', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].indexOf(o.status) >= 0; }).length + '</div><div class="sub">veículos em atendimento</div></div><div class="card kpi"><div class="lbl"><span class="ic">' + ic('clock', 'sm') + '</span>Em execução</div><div class="val">' + r.os_por_status.EM_EXECUCAO + '</div><div class="sub">ordens em andamento</div></div>') +
         '<div class="card kpi link" data-act="go" data-to="orcamentos"><div class="lbl"><span class="ic">' + ic('file', 'sm') + '</span>Orçamentos em aberto</div><div class="val">' + r.orcamentos_abertos + '</div><div class="sub">aguardando resposta do cliente</div></div>' +
         '<div class="card kpi link" data-act="go" data-to="estoque"><div class="lbl"><span class="ic">' + ic('box', 'sm') + '</span>Estoque baixo</div><div class="val" style="' + (r.estoque_baixo ? 'color:var(--warn)' : '') + '">' + r.estoque_baixo + '</div><div class="sub">itens no mínimo ou abaixo</div></div>' +
@@ -1371,48 +1377,51 @@ ACT['mov-hist'] = function (d) {
 VIEWS.financeiro = {
   perm: 'PAGAMENTOS',
   render: function () {
-    var mes = S.f.fin_mes || hoje().slice(0, 7), aba = S.f.fin_aba || 'REC';
-    if (aba === 'PAG' && !pode('CONTAS_PAGAR', 'LER')) aba = 'REC';
+    var mes = S.f.fin_mes || hoje().slice(0, 7), aba = S.f.fin_aba || 'PEN';
+    if (aba === 'PAG' && !pode('CONTAS_PAGAR', 'LER')) aba = 'PEN';
     var pags = S.d.pagamentos;
     var doMes = pags.filter(function (p) { return p.status === 'PAGO' && String(p.data_pagamento).slice(0, 7) === mes; });
     var recebido = doMes.reduce(function (s, p) { return s + num(p.valor_parcela); }, 0);
     var pend = pags.filter(function (p) { return p.status === 'PENDENTE'; }).sort(function (a, b) { return String(a.data_vencimento).localeCompare(String(b.data_vencimento)); });
     var venc = pend.filter(function (p) { return stPag(p) === 'VENCIDO'; });
     var porForma = {};
-    doMes.forEach(function (p) { porForma[p.forma_pagamento] = (porForma[p.forma_pagamento] || 0) + num(p.valor_parcela); });
+    doMes.forEach(function (p) { var f = p.forma_recebimento || p.forma_pagamento; porForma[f] = (porForma[f] || 0) + num(p.valor_parcela); });
     var formas = Object.keys(porForma).sort(function (a, b) { return porForma[b] - porForma[a]; });
     var maxF = Math.max.apply(null, formas.map(function (f) { return porForma[f]; }).concat([1]));
     var lista = aba === 'REC' ? doMes.slice().sort(function (a, b) { return String(b.data_pagamento).localeCompare(String(a.data_pagamento)); }) : pend;
-    var osDe = function (p) { return by('ordens', 'id_ordem_servico', p.id_ordem_servico) || {}; };
+    function botao(a, t, n) { return '<button data-a="' + a + '" class="' + (aba === a ? 'on' : '') + '">' + t + ' <span class="n">' + n + '</span></button>'; }
+    var abas = '<div class="toolbar"><div class="tabs" id="fa">' + botao('PEN', 'Contas a receber', pend.length) + (pode('CONTAS_PAGAR', 'LER') ? botao('PAG', 'Contas a pagar', PatioPagar.abertas().length) : '') + botao('REC', 'Recebidos no mês', doMes.length) + '</div>' +
+      '<div class="sp"></div>' + (aba === 'PEN' ? '' : '<input class="inp" type="month" id="fm" aria-label="Mês" value="' + mes + '" style="width:170px">') +
+      (aba === 'PAG' && pode('CONTAS_PAGAR', 'CRIAR') ? '<button class="btn primary" data-act="pagar-nova">' + ic('plus', 'sm') + 'Nova conta a pagar</button>' : '') + (aba === 'PEN' && pode('PAGAMENTOS', 'CRIAR') ? '<button class="btn primary" data-act="rec-nova">' + ic('plus', 'sm') + 'Nova conta a receber</button>' : '') + '</div>';
     return {
       title: 'Financeiro',
-      html: '<div class="toolbar"><div class="field" style="flex-direction:row;align-items:center;gap:8px"><label for="fm" style="white-space:nowrap">Mês</label><input class="inp" type="month" id="fm" value="' + mes + '" style="width:170px"></div><div class="sp"></div></div>' +
+      html: abas + (aba === 'PAG' ? '' :
         '<div class="grid g-kpi"><div class="card kpi hero"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Recebido em ' + mesNome(mes) + '/' + mes.slice(2, 4) + '</div><div class="val">' + brl(recebido) + '</div><div class="sub">' + doMes.length + ' recebimento(s)</div></div>' +
         '<div class="card kpi"><div class="lbl">A receber (total)</div><div class="val">' + brl(pend.reduce(function (s, p) { return s + num(p.valor_parcela); }, 0)) + '</div><div class="sub">' + pend.length + ' parcela(s)</div></div>' +
         '<div class="card kpi"><div class="lbl">Vencido</div><div class="val" style="color:var(--bad)">' + brl(venc.reduce(function (s, p) { return s + num(p.valor_parcela); }, 0)) + '</div><div class="sub">' + venc.length + ' parcela(s)</div></div>' +
-        '<div class="card kpi"><div class="lbl">Por forma de pagamento</div><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + (formas.length ? formas.map(function (f) { return '<div style="font-size:12.5px"><div style="display:flex;justify-content:space-between"><span>' + esc(S.d.formas[f] || f) + '</span><b class="num">' + brl(porForma[f]) + '</b></div><div style="height:5px;border-radius:9px;background:var(--neutral-bg);margin-top:3px"><div style="height:100%;width:' + Math.round(porForma[f] / maxF * 100) + '%;background:var(--accent);border-radius:9px"></div></div></div>'; }).join('') : '<span class="muted small">Sem recebimentos no mês</span>') + '</div></div></div>' +
-        '<div class="toolbar" style="margin-top:18px"><div class="tabs" id="fa"><button data-a="REC" class="' + (aba === 'REC' ? 'on' : '') + '">Recebimentos do mês <span class="n">' + doMes.length + '</span></button><button data-a="PEN" class="' + (aba === 'PEN' ? 'on' : '') + '">Contas a receber <span class="n">' + pend.length + '</span></button>' + (pode('CONTAS_PAGAR', 'LER') ? '<button data-a="PAG" class="' + (aba === 'PAG' ? 'on' : '') + '">Contas a pagar <span class="n">' + PatioPagar.abertas().length + '</span></button>' : '') + '</div><div class="sp"></div>' + (aba === 'PAG' && pode('CONTAS_PAGAR', 'CRIAR') ? '<button class="btn primary" data-act="pagar-nova">' + ic('plus', 'sm') + 'Nova conta a pagar</button>' : '') + '</div>' +
-        (aba === 'PAG' ? PatioPagar.corpo() : '<div class="card">' + (lista.length ? tabelaHTML([
+        '<div class="card kpi"><div class="lbl">Por forma de pagamento</div><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + (formas.length ? formas.map(function (f) { return '<div style="font-size:12.5px"><div style="display:flex;justify-content:space-between"><span>' + esc(S.d.formas[f] || f) + '</span><b class="num">' + brl(porForma[f]) + '</b></div><div style="height:5px;border-radius:9px;background:var(--neutral-bg);margin-top:3px"><div style="height:100%;width:' + Math.round(porForma[f] / maxF * 100) + '%;background:var(--accent);border-radius:9px"></div></div></div>'; }).join('') : '<span class="muted small">Sem recebimentos no mês</span>') + '</div></div></div>') +
+        (aba === 'PAG' ? PatioPagar.corpo() : '<div class="card" style="margin-top:16px">' + (lista.length ? tabelaHTML([
           { h: aba === 'REC' ? 'Recebido em' : 'Vencimento', f: function (p) { return '<span class="strong">' + dBR(aba === 'REC' ? p.data_pagamento : p.data_vencimento) + '</span>'; }, first: true },
-          { h: 'Origem', f: function (p) { var o = osDe(p), c = cliente(o.id_cliente) || {}; return '<span class="strong">' + esc(c.nome_razao || '—') + '</span><span class="sub">' + esc(o.numero_sequencial || '') + ' · parcela ' + p.parcela_atual + '/' + p.total_parcelas + '</span>'; } },
-          { h: 'Forma', f: function (p) { return esc(S.d.formas[p.forma_pagamento] || p.forma_pagamento); }, l: 'Forma' },
+          { h: 'Origem', f: function (p) { var g = PatioReceber.origem(p); return '<span class="strong">' + esc(g.nome) + '</span><span class="sub">' + esc(g.ref) + '</span>'; } },
+          { h: 'Forma', f: function (p) { var f = p.status === 'PAGO' && p.forma_recebimento || p.forma_pagamento; return esc(S.d.formas[f] || f); }, l: 'Forma' },
           { h: 'Status', f: function (p) { return pill(ST_PAG, stPag(p)); }, pos: true },
           { h: 'Valor', cls: 'r', f: function (p) { return '<b class="num">' + brl(p.valor_parcela) + '</b>'; }, l: 'Valor' },
-          { h: '', cls: 'r', f: function (p) { return p.status === 'PENDENTE' && pode('PAGAMENTOS', 'CRIAR') ? '<div class="row-act">' + (function () { var c = cliente(osDe(p).id_cliente) || {}; var w = waLink(c.whatsapp || c.telefone, 'Olá, ' + String(c.nome_razao || '').split(' ')[0] + '! Lembrete da ' + cfg('EMPRESA_NOME_FANTASIA', '') + ': parcela de ' + brl(p.valor_parcela) + ' com vencimento em ' + dBR(p.data_vencimento) + '.'); return w ? '<a class="iconbtn" href="' + w + '" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">' + ic('chat', 'sm') + '</a>' : ''; })() + '<button class="btn sm ok" data-act="baixar" data-id="' + p.id_pagamento + '">' + ic('check', 'sm') + 'Receber</button></div>' : ''; } }
-        ], lista, function (p) { return 'class="click" data-act="row" data-kind="os" data-id="' + p.id_ordem_servico + '"'; }) : vazio('wallet', aba === 'REC' ? 'Nenhum recebimento neste mês' : 'Nada a receber', '<span>' + (aba === 'PEN' ? 'Vendas a prazo e boletos aparecem aqui.' : '') + '</span>')) + '</div>'),
+          { h: '', cls: 'r', f: function (p) { return p.status === 'PENDENTE' && pode('PAGAMENTOS', 'CRIAR') ? '<div class="row-act">' + (function () { var c = PatioReceber.origem(p).c; var w = waLink(c.whatsapp || c.telefone, 'Olá, ' + String(c.nome_razao || '').split(' ')[0] + '! Lembrete da ' + cfg('EMPRESA_NOME_FANTASIA', '') + ': parcela de ' + brl(p.valor_parcela) + ' com vencimento em ' + dBR(p.data_vencimento) + '.'); return w ? '<a class="iconbtn" href="' + w + '" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">' + ic('chat', 'sm') + '</a>' : ''; })() + '<button class="btn sm ok" data-act="baixar" data-id="' + p.id_pagamento + '">' + ic('check', 'sm') + 'Receber</button></div>' : ''; } }
+        ], lista, function (p) { return 'class="click" ' + (p.id_ordem_servico ? 'data-act="row" data-kind="os" data-id="' + p.id_ordem_servico : 'data-act="rec-abrir" data-id="' + p.id_pagamento) + '"'; }) : vazio('wallet', aba === 'REC' ? 'Nenhum recebimento neste mês' : 'Nada a receber', '<span>' + (aba === 'PEN' ? 'Vendas a prazo aparecem aqui sozinhas. Para outras, toque em Nova conta a receber.' : '') + '</span>')) + '</div>'),
       mount: function (v) {
-        $('#fm', v).onchange = function () { S.f.fin_mes = this.value || hoje().slice(0, 7); render(); };
+        if ($('#fm', v)) $('#fm', v).onchange = function () { S.f.fin_mes = this.value || hoje().slice(0, 7); render(); };
         $('#fa', v).onclick = function (e) { var b = e.target.closest('button'); if (b) { S.f.fin_aba = b.dataset.a; render(); } };
         var abaOn = $('#fa .on', v); if (abaOn) $('#fa', v).scrollLeft = Math.max(0, abaOn.offsetLeft - 12);
       }
     };
   }
 };
+ACT['fin'] = function (d) { S.f.fin_aba = d.a; go('financeiro'); };
 ACT['baixar'] = function (d, el, e) {
-  e.stopPropagation();
+  if (e) e.stopPropagation();
   var p = by('pagamentos', 'id_pagamento', d.id);
   modal({
-    title: 'Receber parcela', sub: 'Parcela ' + p.parcela_atual + '/' + p.total_parcelas + ' · vencimento ' + dBR(p.data_vencimento),
+    title: p.id_ordem_servico ? 'Receber parcela' : 'Receber conta', sub: esc([PatioReceber.origem(p).nome, PatioReceber.origem(p).ref].join(' · ')) + ' · vence ' + dBR(p.data_vencimento),
     body: '<div class="sum-total" style="border:0;padding-top:0"><span>Valor</span><b>' + brl(p.valor_parcela) + '</b></div><div class="field"><label>Recebido via</label><select class="inp" id="bf">' + ['PIX', 'DINHEIRO', 'CARTAO_DEBITO', 'CARTAO_CREDITO'].map(function (f) { return '<option value="' + f + '">' + S.d.formas[f] + '</option>'; }).join('') + '</select></div><div id="bpix" style="margin-top:12px"></div>',
     foot: '<button class="btn ghost" data-close>Cancelar</button><button class="btn ok" id="bok">' + ic('check') + 'Confirmar recebimento</button>',
     onMount: function (el2, close) {
@@ -2021,14 +2030,14 @@ VIEWS.caixa = {
           (podeMov ? '<button class="btn sm ok" data-act="cx-receber-os" data-id="' + o.id_ordem_servico + '">Receber</button>' : '') + '</div>';
       }).join('') + '</div>' : vazio('check', 'Nenhuma OS em aberto', '<span>As OS da oficina aparecem aqui para receber na entrega.</span>'))
       : (parcelas.length ? '<div class="alist">' + parcelas.map(function (p) {
-        var o = by('ordens', 'id_ordem_servico', p.id_ordem_servico) || {}, c = cliente(o.id_cliente) || {}, venc = stPag(p) === 'VENCIDO';
-        return '<div class="a"><div class="ic" style="background:' + (venc ? 'var(--bad-bg);color:var(--bad)' : 'var(--neutral-bg)') + '">' + ic('calendar', 'sm') + '</div><div class="tx"><b>' + esc(c.nome_razao || '—') + '</b><small>' + esc(o.numero_sequencial || '') + ' · parcela ' + p.parcela_atual + '/' + p.total_parcelas + ' · ' + (venc ? '<span style="color:var(--bad);font-weight:600">venceu ' + dBR(p.data_vencimento) + '</span>' : 'vence ' + dBR(p.data_vencimento)) + '</small></div><b class="num">' + brl(p.valor_parcela) + '</b>' +
+        var g = PatioReceber.origem(p), venc = stPag(p) === 'VENCIDO';
+        return '<div class="a"><div class="ic" style="background:' + (venc ? 'var(--bad-bg);color:var(--bad)' : 'var(--neutral-bg)') + '">' + ic('calendar', 'sm') + '</div><div class="tx"><b>' + esc(g.nome) + '</b><small>' + esc(g.ref) + ' · ' + (venc ? '<span style="color:var(--bad);font-weight:600">venceu ' + dBR(p.data_vencimento) + '</span>' : 'vence ' + dBR(p.data_vencimento)) + '</small></div><b class="num">' + brl(p.valor_parcela) + '</b>' +
           (podeMov ? '<button class="btn sm ok" data-act="baixar" data-id="' + p.id_pagamento + '">Receber</button>' : '') + '</div>';
       }).join('') + '</div>' : vazio('wallet', 'Nenhuma parcela pendente'));
 
     var movs = rs.pagamentos.map(function (p) {
-      var o = by('ordens', 'id_ordem_servico', p.id_ordem_servico) || {}, c = cliente(o.id_cliente) || {}, f = p.forma_recebimento || p.forma_pagamento;
-      return { t: p.criado_em && p.data_pagamento === String(p.criado_em).slice(0, 10) ? p.criado_em : p.data_pagamento, ic: FORMA_IC[f] || 'cash', titulo: (S.d.formas[f] || f) + ' · ' + (o.numero_sequencial || ''), sub: c.nome_razao || '', v: num(p.valor_parcela), cor: 'var(--ok)' };
+      var g = PatioReceber.origem(p), f = p.forma_recebimento || p.forma_pagamento;
+      return { t: p.criado_em && p.data_pagamento === String(p.criado_em).slice(0, 10) ? p.criado_em : p.data_pagamento, ic: FORMA_IC[f] || 'cash', titulo: (S.d.formas[f] || f) + ' · ' + g.curto, sub: g.c.nome_razao || '', v: num(p.valor_parcela), cor: 'var(--ok)' };
     }).concat(rs.movimentos.map(function (m) {
       return { t: m.data_hora, ic: m.tipo === 'SANGRIA' ? 'up' : 'dn', titulo: m.tipo === 'SANGRIA' ? 'Sangria (retirada)' : 'Suprimento (reforço)', sub: (m.motivo || '') + ' · ' + m.usuario, v: m.tipo === 'SANGRIA' ? -num(m.valor) : num(m.valor), cor: m.tipo === 'SANGRIA' ? 'var(--bad)' : 'var(--info)' };
     })).sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); });
@@ -2113,8 +2122,8 @@ ACT['cx-imprimir'] = function (d, el) {
    Parte 5: configurações, usuários e permissões
    ===================================================================== */
 var ABAS_CFG = [
-  ['empresa', 'Empresa', 'home'], ['documentos', 'Orçamentos e impressos', 'file'], ['mensagens', 'Mensagens', 'chat'], ['impressao', 'Impressora', 'printer'],
-  ['aparencia', 'Aparência', 'sliders'], ['pix', 'Pix e caixa', 'pix'], ['fiscal', 'Fiscal', 'receipt'], ['usuarios', 'Usuários', 'users'], ['permissoes', 'Permissões', 'shield']
+  ['empresa', 'Empresa', 'home'], ['usuarios', 'Funcionários', 'users'], ['documentos', 'Orçamentos e impressos', 'file'], ['mensagens', 'Mensagens', 'chat'], ['impressao', 'Impressora', 'printer'],
+  ['aparencia', 'Aparência', 'sliders'], ['pix', 'Pix e caixa', 'pix'], ['fiscal', 'Fiscal', 'receipt'], ['permissoes', 'Permissões', 'shield']
 ];
 var CFG_CAMPOS = {
   empresa: [
@@ -2184,8 +2193,8 @@ VIEWS.config = {
       if (aba === 'aparencia') corpo += '<div class="card" style="margin-top:16px"><div class="card-b" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Modo escuro</b><div class="muted small">Preferência deste aparelho.</div></div><div class="seg"><label><input type="radio" name="modo" value="light"' + (LS.get('tema', 'light') === 'light' ? ' checked' : '') + '><span>Claro</span></label><label><input type="radio" name="modo" value="dark"' + (LS.get('tema', 'light') === 'dark' ? ' checked' : '') + '><span>Escuro</span></label></div></div></div>';
       if (aba === 'documentos' && S.demo) corpo += '<div class="card" style="margin-top:16px"><div class="card-b" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1"><b>Dados da demonstração</b><div class="muted small">Apaga tudo o que você fez e recria os dados de exemplo.</div></div><button class="btn danger" id="dreset">Restaurar demonstração</button></div></div>';
     } else if (aba === 'usuarios') {
-      corpo = '<div class="toolbar" style="margin-top:0"><div class="sp"></div>' + (S.d.codigo_oficina ? '<button class="btn" data-act="convite">' + ic('chat', 'sm') + 'Código da oficina: <b>' + esc(S.d.codigo_oficina) + '</b></button>' : '') + (pode('USUARIOS', 'CRIAR') ? '<button class="btn primary" id="unovo">' + ic('plus') + 'Novo usuário</button>' : '') + '</div><div class="card">' + tabelaHTML([
-        { h: 'Usuário', f: function (u) { return '<span class="strong">' + esc(u.nome) + '</span><span class="sub">' + esc(u.login) + (u.dono ? ' · dono, entra com o Google' : u.email ? ' · ' + esc(u.email) : '') + '</span>'; }, first: true },
+      corpo = '<div class="toolbar" style="margin-top:0"><div class="sp"></div>' + (S.d.codigo_oficina ? '<button class="btn" data-act="convite">' + ic('chat', 'sm') + 'Código da oficina: <b>' + esc(S.d.codigo_oficina) + '</b></button>' : '') + (pode('USUARIOS', 'CRIAR') ? '<button class="btn primary" id="unovo">' + ic('plus') + 'Novo funcionário</button>' : '') + '</div><div class="card">' + tabelaHTML([
+        { h: 'Funcionário', f: function (u) { return '<span class="strong">' + esc(u.nome) + '</span><span class="sub">' + esc(u.login) + (u.dono ? ' · dono, entra com o Google' : u.email ? ' · ' + esc(u.email) : '') + '</span>'; }, first: true },
         { h: 'Perfil', f: function (u) { return '<span class="tag' + (u.perfil_id === 'ADMIN' ? ' acc' : '') + '">' + esc(S.d.perfis[u.perfil_id] || u.perfil_id) + '</span>'; } },
         { h: 'Último acesso', f: function (u) { return u.ultimo_login ? dhBR(u.ultimo_login) : '<span class="muted">nunca</span>'; }, l: 'Último acesso', hideM: true },
         { h: 'Status', f: function (u) { return u.status === 'ATIVO' ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Inativo</span>'; }, pos: true }
@@ -2260,7 +2269,7 @@ function formUsuario(u) {
   if (!eu && !dono) campos.push({ k: 'senha', l: u ? 'Nova senha provisória (em branco mantém a atual)' : 'Senha provisória', t: 'password', req: !u, c: 'c3', hint: 'A pessoa cria a dela no primeiro acesso.' },
     { k: 'status', l: 'Situação', t: 'seg', opts: [['ATIVO', 'Ativo'], ['INATIVO', 'Inativo']], c: 'c3' });
   modal({
-    title: u ? u.nome : 'Novo usuário', body: formHTML(campos, u || { perfil_id: 'ATENDENTE', status: 'ATIVO' }),
+    title: u ? u.nome : 'Novo funcionário', body: formHTML(campos, u || { perfil_id: 'ATENDENTE', status: 'ATIVO' }),
     foot: '<button class="btn ghost" data-close>Cancelar</button>' + (pode('USUARIOS', u ? 'ATUALIZAR' : 'CRIAR') ? '<button class="btn primary" id="salvar">' + ic('check') + 'Salvar</button>' : ''),
     onMount: function (el, close) {
       var s = $('#salvar', el);
@@ -2269,7 +2278,7 @@ function formUsuario(u) {
         if (r.senha && (r.senha.length < 8 || !/[A-Za-z]/.test(r.senha) || !/\d/.test(r.senha))) return toast('A senha precisa ter 8+ caracteres, com letras e números.', 'bad');
         if (u) r.id_usuario = u.id_usuario;
         if (eu || dono) { r.perfil_id = u.perfil_id; r.status = 'ATIVO'; }
-        busy(s, function () { return api('usuario.salvar', { usuario: r }).then(function (x) { upsert('usuarios', 'id_usuario', x.usuario); close(); toast('Usuário salvo.'); render(); recarregar(true).catch(function () { }); if (r.senha) telaConvite(x.usuario.login, r.senha); }); });
+        busy(s, function () { return api('usuario.salvar', { usuario: r }).then(function (x) { upsert('usuarios', 'id_usuario', x.usuario); close(); toast('Funcionário salvo.'); render(); recarregar(true).catch(function () { }); if (r.senha) telaConvite(x.usuario.login, r.senha); }); });
       };
     }
   });
