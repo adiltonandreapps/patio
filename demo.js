@@ -25,10 +25,12 @@ var Demo = (function () {
     Object.keys(conf).forEach(function (k) { loja.insert('CONFIGURACOES', { id_config: 'C' + k, chave: k, valor: conf[k], categoria: 'DEMO' }); });
     dia(-150); faz('catalogo.padrao');
     loja.all('PRODUTOS').forEach(function (p, i) { loja.update('PRODUTOS', p.id_produto, { estoque_atual: i % 9 === 4 ? 1 : 12 + i % 20 }); });
+    function emDias(n) { return local(new Date(Date.now() + n * 864e5)).slice(0, 10); }
+    var aniv = { 0: 0, 1: 4, 3: 12, 5: -2, 7: 21 }, rev = { 0: -6, 7: 3 };
     var nomes = ['Ana Beatriz Souza', 'Carlos Menezes', 'Fernanda Dias', 'João Pedro Reis', 'Luciana Prado', 'Marcos Vieira', 'Transportes Estrela', 'Sílvia Campos'];
     var carros = [['VW', 'Gol 1.0', 'Prata'], ['Fiat', 'Strada 1.4', 'Branca'], ['Chevrolet', 'Onix 1.0', 'Preto'], ['Toyota', 'Hilux 2.8', 'Prata'], ['Honda', 'Fit 1.5', 'Cinza'], ['Ford', 'Ka 1.0', 'Vermelho'], ['Renault', 'Master 2.3', 'Branca'], ['Hyundai', 'HB20 1.0', 'Azul']];
-    var cs = nomes.map(function (n, i) { return faz('cadastro.salvar', { entidade: 'CLIENTES', registro: { nome_razao: n, tipo_pessoa: i === 6 ? 'PJ' : 'PF', whatsapp: '0090000000' + i, cidade: 'Sua Cidade', estado: 'RO' } }).registro; });
-    var vs = carros.map(function (c, i) { return faz('cadastro.salvar', { entidade: 'VEICULOS', registro: { id_cliente: cs[i].id_cliente, placa: 'DEM' + i + 'A1' + i, marca: c[0], modelo: c[1], cor: c[2], ano_fab: 2014 + i, ano_mod: 2015 + i, km_atual: 38000 + i * 9100, combustivel: i === 3 || i === 6 ? 'DIESEL' : 'FLEX' } }).registro; });
+    var cs = nomes.map(function (n, i) { return faz('cadastro.salvar', { entidade: 'CLIENTES', registro: { nome_razao: n, tipo_pessoa: i === 6 ? 'PJ' : 'PF', whatsapp: '0090000000' + i, cidade: 'Sua Cidade', estado: 'RO', data_nascimento: aniv[i] === undefined ? '' : '-' + emDias(aniv[i]).slice(4), aceita_mensagens: i % 3 ? 'SIM' : '' } }).registro; });
+    var vs = carros.map(function (c, i) { return faz('cadastro.salvar', { entidade: 'VEICULOS', registro: { id_cliente: cs[i].id_cliente, placa: 'DEM' + i + 'A1' + i, marca: c[0], modelo: c[1], cor: c[2], ano_fab: 2014 + i, ano_mod: 2015 + i, km_atual: 38000 + i * 9100, combustivel: i === 3 || i === 6 ? 'DIESEL' : 'FLEX', proxima_revisao: rev[i] === undefined ? '' : emDias(rev[i]) } }).registro; });
     faz('cadastro.salvar', { entidade: 'FORNECEDORES', registro: { razao_social: 'Distribuidora de Peças Exemplo', nome_fantasia: 'Peças Exemplo', contato_responsavel: 'Rita' } });
     var pr = loja.all('PRODUTOS'), sv = loja.all('SERVICOS');
     function itens(i) {
@@ -45,6 +47,7 @@ var Demo = (function () {
     ['ABERTA', 'ABERTA', 'EM_EXECUCAO', 'EM_EXECUCAO', 'AGUARDANDO_PECA', 'PRONTA'].forEach(function (s, i) { dia(-i * .4); var o = os(i + 1); if (s !== 'ABERTA') faz('os.status', { id: o.id_ordem_servico, status: s }); });
     dia(0); faz('venda.rapida', { itens: [{ tipo_item: 'PRODUTO', id_referencia: pr[0].id_produto, quantidade: 1, valor_unitario: pr[0].preco_venda }], pagamentos: [{ forma_pagamento: 'DINHEIRO', valor: pr[0].preco_venda }] });
     [2, 5].forEach(function (n) { faz('orc.salvar', { orcamento: { id_cliente: cs[n].id_cliente, id_veiculo: vs[n].id_veiculo, descricao_problema: 'Orçamento de revisão', condicoes_pagamento: 'Pix ou cartão em até 3x' }, itens: itens(n + 5) }); });
+    faz('promo.salvar', { promocao: { titulo: 'Troca de óleo com filtro grátis', texto: 'Trocando o óleo nesta semana, o filtro é por nossa conta.', valida_ate: emDias(7) } });
   }
   return {
     comecar: function () { semear(); S.demo = true; S.token = null; S.marca = null; S.f = {}; S.q = {}; S.editing = false; S.d = null; history.replaceState(null, '', linkApp() + '#/painel'); return iniciar(); },

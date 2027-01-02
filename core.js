@@ -28,8 +28,8 @@ var Core = (function () {
     CONFIGURACOES: ['id_config', 'chave', 'valor', 'categoria', 'atualizado_em', 'atualizado_por'],
     USUARIOS: ['id_usuario', 'nome', 'email', 'login', 'senha_hash', 'salt', 'perfil_id', 'status', 'ultimo_login', 'criado_em', 'hash_versao', 'trocar_senha', 'google', 'pin', 'novidades_vista'],
     PERMISSOES: ['id_permissao', 'perfil_id', 'recurso', 'acao', 'permitido'],
-    CLIENTES: ['id_cliente', 'tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'status', 'criado_em', 'atualizado_em', 'inscricao_estadual', 'data_nascimento'],
-    VEICULOS: ['id_veiculo', 'id_cliente', 'placa', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'cor', 'combustivel', 'km_atual', 'chassi', 'renavam', 'observacoes', 'status', 'criado_em', 'atualizado_em'],
+    CLIENTES: ['id_cliente', 'tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'status', 'criado_em', 'atualizado_em', 'inscricao_estadual', 'data_nascimento', 'aceita_mensagens'],
+    VEICULOS: ['id_veiculo', 'id_cliente', 'placa', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'cor', 'combustivel', 'km_atual', 'chassi', 'renavam', 'observacoes', 'status', 'criado_em', 'atualizado_em', 'proxima_revisao'],
     SERVICOS: ['id_servico', 'codigo', 'nome', 'id_categoria', 'descricao', 'valor_mao_obra', 'tempo_estimado_min', 'status', 'criado_em', 'codigo_servico_municipal', 'aliquota_iss', 'atualizado_em'],
     PRODUTOS: ['id_produto', 'codigo_interno', 'codigo_barras', 'nome', 'descricao', 'id_categoria', 'fabricante', 'id_fornecedor_padrao', 'custo_aquisicao', 'preco_venda', 'margem_lucro_pct', 'estoque_atual', 'estoque_minimo', 'localizacao', 'unidade_medida', 'status', 'criado_em', 'ncm', 'cest', 'cfop', 'origem', 'csosn', 'atualizado_em', 'codigos_fornecedor'],
     FORNECEDORES: ['id_fornecedor', 'razao_social', 'nome_fantasia', 'cnpj_cpf', 'inscricao_estadual', 'telefone', 'whatsapp', 'email', 'endereco_completo', 'contato_responsavel', 'status', 'criado_em', 'atualizado_em'],
@@ -44,6 +44,8 @@ var Core = (function () {
     ARQUIVOS: ['id_arquivo', 'chave', 'parte', 'dados', 'atualizado_em'],
     CAIXA_MOVIMENTOS: ['id_movimento', 'id_caixa', 'tipo', 'valor', 'motivo', 'data_hora', 'usuario'],
     CONTAS_PAGAR: ['id_conta', 'descricao', 'id_fornecedor', 'categoria', 'valor', 'data_vencimento', 'data_pagamento', 'valor_pago', 'status', 'forma_pagamento', 'documento', 'parcela', 'total_parcelas', 'id_grupo', 'id_origem', 'obs', 'id_caixa', 'id_usuario', 'criado_em', 'atualizado_em'],
+    PROMOCOES: ['id_promocao', 'titulo', 'texto', 'valida_ate', 'status', 'criado_em', 'atualizado_em', 'id_usuario'],
+    MENSAGENS: ['id_mensagem', 'tipo', 'id_cliente', 'id_veiculo', 'referencia', 'data_hora', 'id_usuario'],
     CATEGORIAS: ['id_categoria', 'tipo', 'nome', 'descricao', 'status'],
     AUDITORIA: ['id_log', 'data_hora', 'id_usuario', 'nome_usuario', 'modulo', 'acao', 'ip_origem', 'detalhes_json'],
     NUMERACAO: ['tipo_documento', 'ano', 'ultimo_numero', 'prefixo'],
@@ -57,15 +59,15 @@ var Core = (function () {
     ESTOQUE: 'id_estoque', MOVIMENTACOES_ESTOQUE: 'id_movimentacao', ORCAMENTOS: 'id_orcamento',
     ITENS_ORCAMENTO: 'id_item_orcamento', ORDENS_SERVICO: 'id_ordem_servico', ITENS_ORDEM_SERVICO: 'id_item_os',
     PAGAMENTOS: 'id_pagamento', CATEGORIAS: 'id_categoria', AUDITORIA: 'id_log', NUMERACAO: 'tipo_documento',
-    ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta'
+    ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta', PROMOCOES: 'id_promocao', MENSAGENS: 'id_mensagem'
   };
 
-  var VERSAO = '2.2'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.3'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
     ITENS_ORDEM_SERVICO: 'ITS', PAGAMENTOS: 'PAG', CATEGORIAS: 'CAT', AUDITORIA: 'LOG', CONFIGURACOES: 'CFG',
-    PERMISSOES: 'PERM', DOCUMENTOS_FISCAIS: 'DOC', ANEXOS: 'ANX', CAIXA: 'CX', CAIXA_MOVIMENTOS: 'CXM', ARQUIVOS: 'ARQ', CONTAS_PAGAR: 'CP'
+    PERMISSOES: 'PERM', DOCUMENTOS_FISCAIS: 'DOC', ANEXOS: 'ANX', CAIXA: 'CX', CAIXA_MOVIMENTOS: 'CXM', ARQUIVOS: 'ARQ', CONTAS_PAGAR: 'CP', PROMOCOES: 'PRO', MENSAGENS: 'MSG'
   };
 
   /* ================================================================
@@ -297,7 +299,7 @@ var Core = (function () {
   var CAD = {
     CLIENTES: {
       recurso: 'CLIENTES', nome: 'Cliente',
-      campos: ['tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'inscricao_estadual', 'data_nascimento'],
+      campos: ['tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'inscricao_estadual', 'data_nascimento', 'aceita_mensagens'],
       validar: function (r, ctx, atual, confirmado) {
         r.tipo_pessoa = r.tipo_pessoa === 'PJ' ? 'PJ' : 'PF';
         if (!r.nome_razao || r.nome_razao.length < 2) throw Erro('Informe o nome do cliente.');
@@ -320,13 +322,15 @@ var Core = (function () {
           if (mesmoNome) throw Parecido('Já existe um cliente chamado ' + mesmoNome.nome_razao + '. É a mesma pessoa?', mesmoNome.id_cliente);
         }
         r.estado = str(r.estado, 2).toUpperCase();
+        if (r.data_nascimento) r.data_nascimento = aniversarioCerto(r.data_nascimento, hoje(ctx.store));
+        r.aceita_mensagens = r.aceita_mensagens === 'SIM' || r.aceita_mensagens === 'NAO' ? r.aceita_mensagens : '';
         if (!emailValido(r.email)) throw Erro('E-mail inválido.');
       },
       resumo: function (r) { return r.nome_razao; }
     },
     VEICULOS: {
       recurso: 'VEICULOS', nome: 'Veículo',
-      campos: ['id_cliente', 'placa', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'cor', 'combustivel', 'km_atual', 'chassi', 'renavam', 'observacoes'],
+      campos: ['id_cliente', 'placa', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'cor', 'combustivel', 'km_atual', 'chassi', 'renavam', 'observacoes', 'proxima_revisao'],
       validar: function (r, ctx, atual) {
         r.placa = str(r.placa, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
         if (!placaValida(r.placa)) throw Erro('Placa inválida. Use o formato ABC1234 ou ABC1D23.');
@@ -347,6 +351,7 @@ var Core = (function () {
           if (dupC) throw Erro('Este chassi já está cadastrado no veículo de placa ' + dupC.placa + '.');
         }
         r.renavam = digits(r.renavam);
+        if (r.proxima_revisao && !dataValida(r.proxima_revisao)) throw Erro('Data da próxima revisão inválida.');
       },
       resumo: function (r) { return r.placa + ' ' + r.modelo; }
     },
@@ -974,7 +979,7 @@ var Core = (function () {
       if (/^TEMA_COR/.test(chave) && valores[chave] && !/^#[0-9a-fA-F]{6}$/.test(String(valores[chave]).trim())) throw Erro('Cor inválida em ' + chave + '.');
     });
     Object.keys(valores).forEach(function (chave) {
-      if (!/^(EMPRESA|TEMA|ORCAMENTO|PDF|IMPRESSAO|FISCAL|PIX|CAIXA|VENDA)_[A-Z0-9_]+$/.test(chave)) return;
+      if (!/^(EMPRESA|TEMA|ORCAMENTO|PDF|IMPRESSAO|FISCAL|PIX|CAIXA|VENDA|MSG)_[A-Z0-9_]+$/.test(chave)) return;
       var valor = str(valores[chave], 1000);
       if (CHAVES_SECRETAS.indexOf(chave) >= 0) {
         if (valor) { store.setSecret(chave, valor); alteradas.push(chave + ' (secreto)'); }
@@ -1136,6 +1141,8 @@ var Core = (function () {
       caixa_aberto: p('PAGAMENTOS') ? (function () { var cx = caixaAberto(s); return cx ? { caixa: cx, resumo: resumoCaixa(s, cx) } : null; })() : null,
       usuarios: (p('USUARIOS') ? s.all('USUARIOS') : []).map(semSegredos),
       mecanicos: s.all('USUARIOS').filter(function (u) { return u.status === 'ATIVO'; }).map(function (u) { return { id_usuario: u.id_usuario, nome: u.nome, perfil_id: u.perfil_id }; }),
+      promocoes: ctx.pode('CLIENTES', 'ATUALIZAR') ? s.all('PROMOCOES') : [],
+      mensagens: ctx.pode('CLIENTES', 'ATUALIZAR') ? mensagensRecentes(s) : [],
       resumo: resumo(ctx)
     };
     if (ctx.pode('USUARIOS', 'APROVAR')) {
@@ -1523,7 +1530,7 @@ var Core = (function () {
    * Status: ABERTA, PAGA ou CANCELADA. Vencida = aberta com vencimento antes de hoje.
    * ================================================================ */
   var CATEGORIAS_PAGAR = ['FORNECEDORES', 'ALUGUEL', 'ENERGIA_AGUA', 'TELEFONE_INTERNET', 'SALARIOS', 'IMPOSTOS', 'FERRAMENTAS', 'MANUTENCAO', 'OUTROS'];
-  function dataValida(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T12:00:00Z')); }
+  function dataValida(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T12:00:00Z')) && new Date(s + 'T12:00:00Z').toISOString().slice(0, 10) === s; } // 31/02 não existe
   function maisMeses(data, n) {
     var p = data.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1 + n, 1, 12));
     var ult = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate();
@@ -1624,6 +1631,95 @@ var Core = (function () {
   }
 
   /* ================================================================
+   * MENSAGENS PARA OS CLIENTES: aniversário, revisão e promoção
+   * O app abre o WhatsApp com a mensagem pronta; quem envia é a pessoa.
+   * Aqui fica anotado para quem já foi, e a mesma mensagem não entra duas vezes.
+   * ================================================================ */
+  /* Aniversário: 'AAAA-MM-DD' ou, sem o ano, '--MM-DD'. */
+  function aniversarioCerto(v, dia) {
+    var m = String(v).slice(0, 10).match(/^(\d{4}|-)-(\d{2})-(\d{2})$/);
+    if (!m || !dataValida((m[1] === '-' ? '2000' : m[1]) + '-' + m[2] + '-' + m[3])) throw Erro('Aniversário inválido. Use dia e mês, como 15/08.');
+    if (m[1] !== '-' && (m[0] > dia || m[1] < '1900')) throw Erro('Confira o ano do aniversário ou deixe só o dia e o mês.');
+    return m[0];
+  }
+  function mensagensRecentes(store) {
+    var corte = maisMeses(hoje(store), -13);
+    return store.all('MENSAGENS').filter(function (m) { return String(m.data_hora) >= corte; });
+  }
+  function registrarMensagem(ctx, d) {
+    ctx.exige('CLIENTES', 'ATUALIZAR');
+    var store = ctx.store, c = must(store, 'CLIENTES', d.id_cliente, 'Cliente'), tipo = String(d.tipo), ref = '', idV = '';
+    if (c.aceita_mensagens === 'NAO') throw Erro(c.nome_razao + ' pediu para não receber mensagens.');
+    if (tipo === 'ANIVERSARIO') {
+      if (!c.data_nascimento) throw Erro('Este cliente não tem aniversário cadastrado.');
+      ref = str(d.referencia, 4);
+      var ano = Number(hoje(store).slice(0, 4));
+      if (!/^\d{4}$/.test(ref) || Math.abs(Number(ref) - ano) > 1) throw Erro('Ano do aniversário inválido.');
+    } else if (tipo === 'REVISAO') {
+      var v = must(store, 'VEICULOS', d.id_veiculo, 'Veículo');
+      if (v.id_cliente !== c.id_cliente) throw Erro('O veículo não pertence a este cliente.');
+      if (!v.proxima_revisao) throw Erro('Este veículo não tem revisão marcada.');
+      idV = v.id_veiculo; ref = String(v.proxima_revisao);
+    } else if (tipo === 'PROMOCAO') {
+      var p = must(store, 'PROMOCOES', d.referencia, 'Promoção');
+      if (p.status !== 'ATIVA') throw Erro('Esta promoção foi encerrada.');
+      if (p.valida_ate && String(p.valida_ate) < hoje(store)) throw Erro('O prazo desta promoção já passou.');
+      ref = p.id_promocao;
+    } else throw Erro('Tipo de mensagem inválido.');
+    var ja = store.all('MENSAGENS').filter(function (m) { return m.tipo === tipo && m.id_cliente === c.id_cliente && String(m.id_veiculo) === idV && String(m.referencia) === ref; })[0];
+    if (ja) return { mensagem: ja, repetida: true };
+    return { mensagem: store.insert('MENSAGENS', { id_mensagem: novoId(store, 'MENSAGENS'), tipo: tipo, id_cliente: c.id_cliente, id_veiculo: idV, referencia: ref, data_hora: store.now(), id_usuario: ctx.user.nome }) };
+  }
+  function desfazerMensagem(ctx, d) {
+    ctx.exige('CLIENTES', 'ATUALIZAR');
+    var m = must(ctx.store, 'MENSAGENS', d.id, 'Mensagem');
+    ctx.store.removeWhere('MENSAGENS', function (x) { return x.id_mensagem === m.id_mensagem; });
+    return { id: m.id_mensagem };
+  }
+  function aceiteCliente(ctx, d) {
+    ctx.exige('CLIENTES', 'ATUALIZAR');
+    var c = must(ctx.store, 'CLIENTES', d.id, 'Cliente'), v = d.aceita === 'SIM' || d.aceita === 'NAO' ? d.aceita : '';
+    var salvo = ctx.store.update('CLIENTES', c.id_cliente, { aceita_mensagens: v, atualizado_em: ctx.store.now() });
+    ctx.log('CLIENTES', 'MENSAGENS', c.nome_razao + ': ' + (v === 'SIM' ? 'aceita receber mensagens' : v === 'NAO' ? 'não quer receber mensagens' : 'aceite retirado'));
+    return { cliente: salvo };
+  }
+  function marcarRevisao(ctx, d) {
+    ctx.exige('VEICULOS', 'ATUALIZAR');
+    var v = must(ctx.store, 'VEICULOS', d.id, 'Veículo'), data = str(d.data, 10);
+    if (data && !dataValida(data)) throw Erro('Data da próxima revisão inválida.');
+    if (data && data <= hoje(ctx.store)) throw Erro('A próxima revisão precisa ser depois de hoje.');
+    var salvo = ctx.store.update('VEICULOS', v.id_veiculo, { proxima_revisao: data, atualizado_em: ctx.store.now() });
+    ctx.log('VEICULOS', 'REVISAO', v.placa + ': ' + (data ? 'próxima revisão em ' + data.split('-').reverse().join('/') : 'lembrete de revisão retirado'));
+    return { veiculo: salvo };
+  }
+  function salvarPromocao(ctx, d) {
+    ctx.exige('CLIENTES', 'ATUALIZAR');
+    var store = ctx.store, e = d.promocao || {}, agora = store.now();
+    var atual = e.id_promocao ? must(store, 'PROMOCOES', e.id_promocao, 'Promoção') : null;
+    var p = { titulo: str(e.titulo, 60), texto: str(e.texto, 600), valida_ate: str(e.valida_ate, 10), atualizado_em: agora };
+    if (!p.titulo) throw Erro('Escreva o nome da promoção.');
+    if (!p.texto) throw Erro('Escreva o que está em promoção.');
+    if (p.valida_ate && !dataValida(p.valida_ate)) throw Erro('Data de validade inválida.');
+    if (p.valida_ate && p.valida_ate < hoje(store)) throw Erro('A validade da promoção já passou.');
+    if (atual && atual.status !== 'ATIVA') throw Erro('Esta promoção foi encerrada.');
+    if (!d.confirmado) {
+      var igual = store.all('PROMOCOES').filter(function (x) { return x.status === 'ATIVA' && (!x.valida_ate || String(x.valida_ate) >= hoje(store)) && x.id_promocao !== (atual && atual.id_promocao) && nomeIgual(x.titulo, p.titulo); })[0];
+      if (igual) throw Parecido('Já existe uma promoção ativa chamada "' + igual.titulo + '". É outra mesmo?', igual.id_promocao);
+    }
+    var salva = atual ? store.update('PROMOCOES', atual.id_promocao, p)
+      : store.insert('PROMOCOES', Object.assign(p, { id_promocao: novoId(store, 'PROMOCOES'), status: 'ATIVA', criado_em: agora, id_usuario: ctx.user.nome }));
+    ctx.log('CLIENTES', 'PROMOCAO', 'Promoção ' + (atual ? 'alterada' : 'criada') + ': ' + p.titulo);
+    return { promocao: salva };
+  }
+  function encerrarPromocao(ctx, d) {
+    ctx.exige('CLIENTES', 'ATUALIZAR');
+    var p = must(ctx.store, 'PROMOCOES', d.id, 'Promoção');
+    var salva = ctx.store.update('PROMOCOES', p.id_promocao, { status: 'ENCERRADA', atualizado_em: ctx.store.now() });
+    ctx.log('CLIENTES', 'PROMOCAO', 'Promoção encerrada: ' + p.titulo);
+    return { promocao: salva };
+  }
+
+  /* ================================================================
    * DESPACHO DE AÇÕES
    * ================================================================ */
   var ACOES_API = {
@@ -1640,6 +1736,12 @@ var Core = (function () {
     'pagar.baixar': { fn: baixarPagar },
     'pagar.desfazer': { fn: desfazerPagar },
     'pagar.cancelar': { fn: cancelarPagar },
+    'msg.registrar': { fn: registrarMensagem },
+    'msg.desfazer': { fn: desfazerMensagem },
+    'cliente.aceite': { fn: aceiteCliente },
+    'veiculo.revisao': { fn: marcarRevisao },
+    'promo.salvar': { fn: salvarPromocao },
+    'promo.encerrar': { fn: encerrarPromocao },
     'orc.obter': { ro: true, fn: obterOrcamento },
     'orc.salvar': { fn: salvarOrcamento },
     'orc.status': { fn: statusOrcamento },

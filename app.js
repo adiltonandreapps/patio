@@ -66,6 +66,7 @@ var ICONS = {
   card: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
   pix: '<path d="m12 2 4.5 4.5L12 11 7.5 6.5z"/><path d="m12 13 4.5 4.5L12 22l-4.5-4.5z"/><path d="m2 12 4.5-4.5L11 12l-4.5 4.5z"/><path d="m13 12 4.5-4.5L22 12l-4.5 4.5z"/>',
   calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  bolo: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.500 2 4 2 2.500-2 4-2 2.500 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>',
   dots: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>'
 };
 function ic(n, c) { return '<svg class="i ' + (c || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
@@ -256,6 +257,7 @@ function campoHTML(f, v) {
     case 'cep': input = '<input class="inp" inputmode="numeric" data-mask="cep"' + attrs + ' value="' + esc(fCep(val)) + '">'; break;
     case 'placa': input = '<input class="inp" data-mask="placa" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600"' + attrs + ' value="' + esc(val) + '">'; break;
     case 'date': input = '<input class="inp" type="date"' + attrs + ' value="' + esc(String(val).slice(0, 10)) + '">'; break;
+    case 'niver': var nm = String(val).match(/^(\d{4}|-)-(\d{2})-(\d{2})/); input = '<input class="inp" inputmode="numeric" data-mask="niver"' + attrs + ' value="' + (nm ? nm[3] + '/' + nm[2] + (nm[1] === '-' ? '' : '/' + nm[1]) : '') + '">'; break;
     case 'color': input = '<div style="display:flex;gap:8px"><input type="color" value="' + esc(val || '#000000') + '" data-sync="' + id + '" style="width:44px;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:3px;background:var(--surface)"><input class="inp"' + attrs + ' value="' + esc(val) + '" maxlength="7"></div>'; break;
     case 'password': input = '<input class="inp" type="password" autocomplete="new-password"' + attrs + ' value="">'; break;
     case 'combo': input = comboHTML(f.src, f.k, val, f.ph); break;
@@ -275,6 +277,7 @@ function lerForm(root, campos) {
     if (f.t === 'money' || f.t === 'num') v = v === '' ? '' : num(v);
     else if (f.t === 'int') v = v === '' ? '' : parseInt(dig(v), 10) || 0;
     else if (['doc', 'fone', 'cep'].indexOf(f.t) >= 0) v = dig(v);
+    else if (f.t === 'niver' && v) { var n = dig(v); if (n.length !== 4 && n.length !== 8) { el.classList.add('invalid'); el.focus(); throw new Error('Escreva o aniversário com dia e mês, como 15/08.'); } v = (n.length === 8 ? n.slice(4) : '-') + '-' + n.slice(2, 4) + '-' + n.slice(0, 2); }
     else if (f.t === 'placa') v = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
     o[f.k] = v;
     var vis = el.type === 'hidden' ? el.closest('.combo').querySelector('.inp') : el;
@@ -291,6 +294,7 @@ function aplicarMascara(el) {
   else if (m === 'fone') { var f = dig(v).slice(0, 11); el.value = f.length > 10 ? f.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3') : f.length > 6 ? f.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3') : f.length > 2 ? f.replace(/(\d{2})(\d+)/, '($1) $2') : f; }
   else if (m === 'cep') { var c = dig(v).slice(0, 8); el.value = c.length > 5 ? c.replace(/(\d{5})(\d+)/, '$1-$2') : c; }
   else if (m === 'placa') { el.value = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7); }
+  else if (m === 'niver') { var a = dig(v).slice(0, 8); el.value = a.length > 4 ? a.replace(/(\d{2})(\d{2})(\d+)/, '$1/$2/$3') : a.length > 2 ? a.replace(/(\d{2})(\d+)/, '$1/$2') : a; }
   else if (m === 'int') { el.value = dig(v); }
   else if (m === 'money' || m === 'dec') { el.value = v.replace(/[^\d.,]/g, ''); }
 }
@@ -486,7 +490,7 @@ function contraste(hex) {
    ===================================================================== */
 var NAV = [
   { g: 'Visão geral', itens: [['painel', 'Painel', 'home']] },
-  { g: 'Atendimento', itens: [['os', 'Ordens de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamentos', 'Orçamentos', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO', 'CRIAR'], ['caixa', 'Caixa', 'cash', 'PAGAMENTOS']] },
+  { g: 'Atendimento', itens: [['os', 'Ordens de serviço', 'wrench', 'ORDENS_SERVICO'], ['orcamentos', 'Orçamentos', 'file', 'ORCAMENTOS'], ['venda', 'Venda balcão', 'zap', 'ORDENS_SERVICO', 'CRIAR'], ['caixa', 'Caixa', 'cash', 'PAGAMENTOS'], ['mensagens', 'Mensagens', 'chat', 'CLIENTES', 'ATUALIZAR']] },
   { g: 'Cadastros', itens: [['clientes', 'Clientes', 'users', 'CLIENTES'], ['veiculos', 'Veículos', 'car', 'VEICULOS'], ['catalogo', 'Serviços e peças', 'tag', 'PRODUTOS'], ['fornecedores', 'Fornecedores', 'truck', 'FORNECEDORES']] },
   { g: 'Gestão', itens: [['estoque', 'Estoque', 'stock', 'ESTOQUE'], ['financeiro', 'Financeiro', 'wallet', 'PAGAMENTOS'], ['fiscal', 'Fiscal', 'receipt', 'FISCAL']] },
   { g: 'Sistema', itens: [['config', 'Configurações', 'sliders', 'CONFIGURACOES'], ['auditoria', 'Auditoria', 'history', 'AUDITORIA'], ['conta', 'Minha conta', 'user']] }
@@ -512,7 +516,7 @@ function montarShell() {
 
 function desenharNav(rota) {
   var r = S.d.resumo || {};
-  var badges = { os: (r.os_por_status ? r.os_por_status.ABERTA + r.os_por_status.EM_EXECUCAO + r.os_por_status.AGUARDANDO_PECA + r.os_por_status.PRONTA : 0), orcamentos: r.orcamentos_abertos, estoque: r.estoque_baixo };
+  var badges = { os: (r.os_por_status ? r.os_por_status.ABERTA + r.os_por_status.EM_EXECUCAO + r.os_por_status.AGUARDANDO_PECA + r.os_por_status.PRONTA : 0), orcamentos: r.orcamentos_abertos, estoque: r.estoque_baixo, mensagens: PatioMsg.pendentes() };
   $('#nav').innerHTML = NAV.map(function (g) {
     var it = g.itens.filter(function (i) { return !i[3] || pode(i[3], i[4] || 'LER'); });
     if (!it.length) return '';
@@ -811,7 +815,7 @@ VIEWS.painel = {
       title: 'Painel',
       html: avisoLicenca() +
         '<div class="page-intro"><div><h2>' + saud + ', ' + esc(String(u.nome).split(' ')[0]) + '</h2><p>' + dataLonga + '</p></div><div class="sp"></div>' +
-        '<button class="btn" data-act="atualizar">' + ic('refresh', 'sm') + 'Atualizar</button></div>' +
+        '<button class="btn" data-act="atualizar">' + ic('refresh', 'sm') + 'Atualizar</button></div>' + PatioMsg.painel() +
         '<div class="grid g-kpi">' +
         (verFin ? '<div class="card kpi hero link" data-act="go" data-to="financeiro"><div class="lbl"><span class="ic">' + ic('trend', 'sm') + '</span>Faturamento do mês</div><div class="val">' + brl(r.faturamento_mes) + '</div><div class="sub">Hoje: ' + brl(r.faturamento_hoje) + ' · ticket médio ' + brl(r.ticket_medio) + '</div></div>'
           + '<div class="card kpi link" data-act="go" data-to="financeiro"><div class="lbl"><span class="ic">' + ic('wallet', 'sm') + '</span>A receber</div><div class="val">' + brl(r.a_receber) + '</div><div class="sub">' + (r.vencidas ? '<span style="color:var(--bad);font-weight:600">' + r.vencidas + ' parcela(s) vencida(s)</span>' : 'Nenhuma parcela vencida') + '</div></div>'
@@ -932,6 +936,9 @@ var CAMPOS_CLIENTE = [
   { k: 'whatsapp', l: 'WhatsApp', t: 'fone', c: 'c2' },
   { k: 'telefone', l: 'Telefone', t: 'fone', c: 'c2' },
   { k: 'email', l: 'E-mail', t: 'email', c: 'c2' },
+  { t: 'sec', l: 'Aniversário e mensagens' },
+  { k: 'data_nascimento', l: 'Aniversário', t: 'niver', c: 'c2', ph: 'dia/mês', hint: 'Ex.: 15/08. O ano é opcional.' },
+  { k: 'aceita_mensagens', l: 'Aceita receber mensagens da oficina?', t: 'select', opts: [['', 'Ainda não perguntei'], ['SIM', 'Sim, aceita'], ['NAO', 'Não quer receber']], c: 'c4', hint: 'Parabéns, lembrete de revisão e promoções.' },
   { t: 'sec', l: 'Endereço' },
   { k: 'cep', l: 'CEP', t: 'cep', c: 'c2', hint: 'Preenche o endereço automaticamente.' },
   { k: 'logradouro', l: 'Rua / Avenida', c: 'c3' },
@@ -1011,6 +1018,7 @@ var CAMPOS_VEICULO = [
   { k: 'km_atual', l: 'KM atual', t: 'int', c: 'c2' },
   { k: 'chassi', l: 'Chassi', c: 'c2', max: 17 },
   { k: 'renavam', l: 'Renavam', t: 'int', c: 'c2', max: 11 },
+  { k: 'proxima_revisao', l: 'Próxima revisão', t: 'date', c: 'c2', hint: 'O app avisa quando chegar a hora.' },
   { k: 'observacoes', l: 'Observações', t: 'textarea', c: 'c6', rows: 2 }
 ];
 function formVeiculo(v, idCliente, depois) {
@@ -1846,9 +1854,10 @@ function posFinalizacao(det, troco) {
   modal({
     title: '', body: '<div style="text-align:center;padding:10px 0 4px"><div style="width:64px;height:64px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;margin:0 auto 14px">' + ic('check', 'lg') + '</div>' +
       '<h3 style="margin:0 0 4px;font-size:20px">' + esc(os.numero_sequencial) + ' finalizada</h3><p class="muted" style="margin:0">Total ' + brl(os.valor_total_final) + (os.status_pagamento === 'PARCIAL' ? ' · com parcelas a receber' : '') + '</p>' +
-      (troco ? '<div style="margin:18px auto 0;padding:14px;border-radius:14px;background:var(--ink);color:#fff;max-width:260px"><div class="small" style="color:#d6d3d1">TROCO</div><div style="font-size:32px;font-weight:800;letter-spacing:-.03em">' + brl(troco) + '</div></div>' : '') + '</div>',
+      (troco ? '<div style="margin:18px auto 0;padding:14px;border-radius:14px;background:var(--ink);color:#fff;max-width:260px"><div class="small" style="color:#d6d3d1">TROCO</div><div style="font-size:32px;font-weight:800;letter-spacing:-.03em">' + brl(troco) + '</div></div>' : '') + '</div>' + PatioMsg.caixaRevisao(os),
     foot: '<button class="btn ghost" data-close>Fechar</button>' + (fis && temS ? '<button class="btn" id="pf-nfse">' + ic('filecheck', 'sm') + 'NFS-e</button>' : '') + (fis && temP ? '<button class="btn" id="pf-nfce">' + ic('receipt', 'sm') + 'Emitir NFC-e</button>' : '') + '<button class="btn primary" id="pf-cupom" autofocus>' + ic('printer', 'sm') + 'Imprimir cupom</button>',
     onMount: function (el, close) {
+      PatioMsg.ligarRevisao(el, os);
       $('#pf-cupom', el).onclick = function () { Print.cupom(det); };
       var n1 = $('#pf-nfce', el); if (n1) n1.onclick = function () { emitirFiscal(os.id_ordem_servico, 'NFCE', n1, function (d) { det.documentos = (det.documentos || []).concat([d]); n1.remove(); if (S.editing && E && E.rec.id_ordem_servico === os.id_ordem_servico) { E.docs.push(d); desenharEditor($('#view')); } }); };
       var n2b = $('#pf-nfse', el); if (n2b) n2b.onclick = function () { emitirFiscal(os.id_ordem_servico, 'NFSE', n2b, function (d) { det.documentos = (det.documentos || []).concat([d]); n2b.remove(); if (S.editing && E && E.rec.id_ordem_servico === os.id_ordem_servico) { E.docs.push(d); desenharEditor($('#view')); } }); };
@@ -2104,7 +2113,7 @@ ACT['cx-imprimir'] = function (d, el) {
    Parte 5: configurações, usuários e permissões
    ===================================================================== */
 var ABAS_CFG = [
-  ['empresa', 'Empresa', 'home'], ['documentos', 'Orçamentos e impressos', 'file'], ['impressao', 'Impressora', 'printer'],
+  ['empresa', 'Empresa', 'home'], ['documentos', 'Orçamentos e impressos', 'file'], ['mensagens', 'Mensagens', 'chat'], ['impressao', 'Impressora', 'printer'],
   ['aparencia', 'Aparência', 'sliders'], ['pix', 'Pix e caixa', 'pix'], ['fiscal', 'Fiscal', 'receipt'], ['usuarios', 'Usuários', 'users'], ['permissoes', 'Permissões', 'shield']
 ];
 var CFG_CAMPOS = {
@@ -2120,6 +2129,11 @@ var CFG_CAMPOS = {
     { k: 'VENDA_DESCONTO_MAX', l: 'Desconto máximo da equipe (%)', t: 'num', c: 'c3', hint: 'Em branco: sem limite. Administrador e gerente não têm limite.' },
     { k: 'PDF_TERMOS_CONDICOES', l: 'Termos e garantia (sai no orçamento, OS e cupom)', t: 'textarea', c: 'c6', rows: 3 },
     { k: 'PDF_RODAPE_TEXTO', l: 'Mensagem de rodapé', c: 'c6' }
+  ],
+  mensagens: [
+    { k: 'MSG_ANIVERSARIO', l: 'Mensagem de aniversário', t: 'textarea', c: 'c6', rows: 4, max: 700, hint: 'O app troca {nome} pelo nome do cliente e {oficina} pelo nome da oficina. Em branco, usa o texto de exemplo.' },
+    { k: 'MSG_REVISAO', l: 'Lembrete de revisão', t: 'textarea', c: 'c6', rows: 4, max: 700, hint: 'Aqui também valem {carro}, {placa}, {data} e {situacao}, que vira “venceu em” ou “vence em” com a data.' },
+    { k: 'MSG_REVISAO_DIAS', l: 'Avisar da revisão quantos dias antes?', t: 'int', c: 'c3', max: 2, ph: '7' }
   ],
   impressao: [
     { k: 'IMPRESSAO_LARGURA_CUPOM', l: 'Largura da bobina', t: 'seg', opts: [['80', '80 mm'], ['58', '58 mm']], c: 'c3' },
@@ -2151,6 +2165,7 @@ VIEWS.config = {
     S.f.cfg_aba = aba;
     var abas = ABAS_CFG.filter(function (x) { return x[0] !== 'usuarios' && x[0] !== 'permissoes' || (x[0] === 'usuarios' ? pode('USUARIOS', 'LER') : pode('USUARIOS', 'APROVAR')); });
     var ed = pode('CONFIGURACOES', 'ATUALIZAR');
+    CFG_CAMPOS.mensagens[0].ph = PatioMsg.TEXTO.ANIVERSARIO; CFG_CAMPOS.mensagens[1].ph = PatioMsg.TEXTO.REVISAO;
     var corpo = '';
     if (CFG_CAMPOS[aba]) {
       var extra = '';
@@ -2177,7 +2192,7 @@ VIEWS.config = {
       ], S.d.usuarios, function (u) { return 'class="click' + (u.status !== 'ATIVO' ? ' inativo' : '') + '" data-u="' + u.id_usuario + '"'; }) + '</div>';
     } else if (aba === 'permissoes') {
       var pf = S.f.perm_pf || 'ATENDENTE', mz = (S.d.matrizes || {})[pf] || {};
-      var nomesRec = { CLIENTES: 'Clientes', VEICULOS: 'Veículos', SERVICOS: 'Serviços', PRODUTOS: 'Produtos e categorias', FORNECEDORES: 'Fornecedores', ESTOQUE: 'Estoque', ORCAMENTOS: 'Orçamentos', ORDENS_SERVICO: 'Ordens de serviço / vendas', PAGAMENTOS: 'Pagamentos / financeiro', FISCAL: 'Fiscal', RELATORIOS: 'Relatórios', CONFIGURACOES: 'Configurações', USUARIOS: 'Usuários e permissões', AUDITORIA: 'Auditoria' };
+      var nomesRec = { CLIENTES: 'Clientes', VEICULOS: 'Veículos', SERVICOS: 'Serviços', PRODUTOS: 'Produtos e categorias', FORNECEDORES: 'Fornecedores', ESTOQUE: 'Estoque', ORCAMENTOS: 'Orçamentos', ORDENS_SERVICO: 'Ordens de serviço / vendas', PAGAMENTOS: 'Pagamentos / financeiro', FISCAL: 'Fiscal', RELATORIOS: 'Relatórios', CONFIGURACOES: 'Configurações', USUARIOS: 'Usuários e permissões', AUDITORIA: 'Auditoria', CONTAS_PAGAR: 'Contas a pagar' };
       corpo = '<div class="toolbar" style="margin-top:0"><div class="tabs" id="ppf">' + Object.keys(S.d.perfis).filter(function (p) { return p !== 'ADMIN'; }).map(function (p) { return '<button data-p="' + p + '" class="' + (p === pf ? 'on' : '') + '">' + esc(S.d.perfis[p]) + '</button>'; }).join('') + '</div><div class="sp"></div><span class="muted small">Administrador tem acesso total.</span></div>' +
         '<div class="card"><div class="tbl-wrap"><table class="tbl matrix"><thead><tr><th>Módulo</th>' + S.d.acoes.map(function (a) { return '<th>' + { CRIAR: 'Criar', LER: 'Ver', ATUALIZAR: 'Editar', EXCLUIR: 'Inativar / cancelar', APROVAR: 'Aprovar / estornar' }[a] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         S.d.recursos.map(function (r) { return '<tr><td class="strong">' + nomesRec[r] + '</td>' + S.d.acoes.map(function (a) { return '<td><input type="checkbox" class="pchk" data-r="' + r + '" data-a="' + a + '"' + (mz[r] && mz[r][a] ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:var(--accent)" aria-label="' + nomesRec[r] + ' ' + a + '"></td>'; }).join('') + '</tr>'; }).join('') +
