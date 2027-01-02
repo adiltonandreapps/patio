@@ -24,7 +24,7 @@ var Demo = (function () {
       PDF_TERMOS_CONDICOES: 'Garantia de 90 dias para peças e serviços.', PDF_RODAPE_TEXTO: 'Obrigado pela preferência!', PIX_TIPO_CHAVE: 'EMAIL', PIX_CHAVE: 'pix@exemplo.com.br', PIX_NOME: 'OFICINA MODELO', PIX_CIDADE: 'SUA CIDADE', FISCAL_PROVEDOR: 'NENHUM', IMPRESSAO_LARGURA_CUPOM: '80' };
     Object.keys(conf).forEach(function (k) { loja.insert('CONFIGURACOES', { id_config: 'C' + k, chave: k, valor: conf[k], categoria: 'DEMO' }); });
     dia(-150); faz('catalogo.padrao');
-    loja.all('PRODUTOS').forEach(function (p, i) { loja.update('PRODUTOS', p.id_produto, { estoque_atual: i % 9 === 4 ? 1 : i % 9 === 7 ? 0 : 12 + i % 20 }); });
+    loja.all('PRODUTOS').forEach(function (p, i) { loja.update('PRODUTOS', p.id_produto, { estoque_atual: i % 9 === 4 ? 1 : i % 9 === 2 ? 0 : 12 + i % 20 }); });
     function emDias(n) { return local(new Date(Date.now() + n * 864e5)).slice(0, 10); }
     var aniv = { 0: 0, 1: 4, 3: 12, 5: -2, 7: 21 }, rev = { 0: -6, 7: 3 };
     var nomes = ['Ana Beatriz Souza', 'Carlos Menezes', 'Fernanda Dias', 'João Pedro Reis', 'Luciana Prado', 'Marcos Vieira', 'Transportes Estrela', 'Sílvia Campos'];

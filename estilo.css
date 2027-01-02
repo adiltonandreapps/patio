@@ -710,3 +710,5 @@ svg.g { stroke: none; }
 .prod.warn { background: var(--warn-bg); border: 2px solid #f2b01e; }
 .opt small .est { margin-left: 4px; font-size: 11.5px; padding-top: 1px; padding-bottom: 1px; vertical-align: middle; }
 .opt > .est { margin-right: 10px; }
+/* no celular, as abas quebram em linhas: nenhuma fica cortada */
+@media (max-width: 720px) { .tabs { flex-wrap: wrap; overflow: visible; } }
