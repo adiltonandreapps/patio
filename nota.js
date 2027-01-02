@@ -48,7 +48,13 @@
         unidade: uCom || 'UN', unidadeTrib: uTrib, qtd: q, total: Math.round(total * 100) / 100, fator: fator });
     }
     if (!itens.length) throw new Error('A nota não tem itens.');
+    var duplicatas = [], cobr = primeiro(inf, 'cobr'), dups = cobr ? cobr.getElementsByTagNameNS('*', 'dup') : [];
+    for (var k = 0; k < dups.length; k++) {
+      var vd = valor(dups[k], 'vDup'), dv = txt(dups[k], 'dVenc').slice(0, 10);
+      if (vd > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dv)) duplicatas.push({ documento: txt(dups[k], 'nDup'), vencimento: dv, valor: Math.round(vd * 100) / 100 });
+    }
     return {
+      duplicatas: duplicatas,
       chave: chave, modelo: txt(ide, 'mod'), numero: txt(ide, 'nNF'), serie: txt(ide, 'serie'), data: (txt(ide, 'dhEmi') || txt(ide, 'dEmi')).slice(0, 10),
       tipo: txt(ide, 'tpNF'), autorizada: cStat === '100' || cStat === '150', situacao: cStat, temProtocolo: !!prot,
       fornecedor: { cnpj: soDig(txt(emit, 'CNPJ') || txt(emit, 'CPF')), razao: txt(emit, 'xNome'), fantasia: txt(emit, 'xFant'), ie: txt(emit, 'IE'), telefone: soDig(txt(end, 'fone')),
@@ -226,7 +232,7 @@
         '<div><span class="sub">Itens</span><b>' + nota.itens.length + '</b></div><div><span class="sub">Total da nota</span><b>' + brl(nota.total) + '</b></div>' +
         (podeCriar ? '<div class="field nx-margem"><label>Margem para produtos novos</label><div class="nx-fator-in"><input class="inp" id="nxMargem" inputmode="decimal" value="' + margem + '"><span>%</span></div></div>' : '') + '</div>' +
         '<p class="small nx-dica">Confira cada item. Quando o fornecedor vende em caixa ou pacote, informe quantas unidades vêm em cada um: o estoque entra em unidades.</p>' +
-        '<div class="nx-itens">' + linhas.map(cartao).join('') + '</div>',
+        '<div class="nx-itens">' + linhas.map(cartao).join('') + '</div>' + blocoPagar(nota),
       foot: '<button class="btn ghost" data-close>Cancelar</button><span class="sp"></span><button class="btn primary" id="nxOk">' + ic('check') + 'Dar entrada</button>',
       onMount: function (el, close) {
         function atualizar(i) {
@@ -271,14 +277,16 @@
             return toast('Falta o preço de venda de ' + faltando.length + (faltando.length > 1 ? ' itens novos.' : ' item novo.'), 'bad');
           }
           if (!itens.some(function (o) { return o.acao !== 'IGNORAR'; })) return toast('Nenhum item para dar entrada.', 'bad');
+          var contasPagar = lerPagar(el, nota);
+          if (contasPagar === null) return;
           var btn = this;
           busy(btn, function () {
-            return api('estoque.nota', { chave: nota.chave, numero: nota.numero, serie: nota.serie, data: nota.data, fornecedor: nota.fornecedor, itens: itens }).then(function (r) {
+            return api('estoque.nota', { chave: nota.chave, numero: nota.numero, serie: nota.serie, data: nota.data, fornecedor: nota.fornecedor, itens: itens, contas_pagar: contasPagar }).then(function (r) {
               (r.produtos || []).forEach(function (p) { upsert('produtos', 'id_produto', p); });
               if (r.fornecedor) upsert('fornecedores', 'id_fornecedor', r.fornecedor);
               close();
-              toast('Entrada feita: ' + r.itens + (r.itens > 1 ? ' itens' : ' item') + (r.criados ? ', ' + r.criados + ' produto(s) novo(s)' : '') + '.');
-              render();
+              toast('Entrada feita: ' + r.itens + (r.itens > 1 ? ' itens' : ' item') + (r.criados ? ', ' + r.criados + ' produto(s) novo(s)' : '') + (r.contas_pagar ? ' e ' + r.contas_pagar + ' conta(s) a pagar' : '') + '.');
+              render(); recarregar(true).catch(function () { });
             });
           });
         };
@@ -286,6 +294,28 @@
     });
     return m;
   }
+
+  /* Boletos da nota: viram contas a pagar (só se a pessoa pode lançar contas a pagar). */
+  function blocoPagar(nota) {
+    if (!pode('CONTAS_PAGAR', 'CRIAR')) return '';
+    var d = nota.duplicatas || [];
+    if (d.length) return '<div class="nx-pagar"><label class="chk"><input type="checkbox" id="nxPagar" checked> Lançar ' + (d.length > 1 ? 'os ' + d.length + ' boletos' : 'o boleto') + ' desta nota em Contas a pagar</label>' +
+      '<div class="nx-dups">' + d.map(function (x) { return '<div><span>' + (x.documento ? 'Nº ' + esc(x.documento) + ' · ' : '') + 'vence ' + dataBR(x.vencimento) + '</span><b>' + brl(x.valor) + '</b></div>'; }).join('') + '</div></div>';
+    var v30 = (function () { var t = new Date(); t.setDate(t.getDate() + 30); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); })();
+    return '<div class="nx-pagar"><label class="chk"><input type="checkbox" id="nxPagar"> A nota ficou para pagar depois: lançar ' + brl(nota.total) + ' em Contas a pagar</label>' +
+      '<div class="field nx-venc" style="display:none;max-width:220px"><label for="nxVenc">Vence em</label><input class="inp" type="date" id="nxVenc" value="' + v30 + '"></div></div>';
+  }
+  function lerPagar(el, nota) {
+    var ck = $('#nxPagar', el);
+    if (!ck || !ck.checked) return [];
+    if ((nota.duplicatas || []).length) return nota.duplicatas;
+    var v = $('#nxVenc', el).value;
+    if (!v) { toast('Informe quando vence a conta da nota.', 'bad'); return null; }
+    return [{ documento: nota.numero, vencimento: v, valor: nota.total }];
+  }
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'nxPagar') { var b = e.target.closest('.nx-pagar'), f = b && $('.nx-venc', b); if (f) f.style.display = e.target.checked ? '' : 'none'; }
+  });
 
   /* Entrada sem nota: escolhe o produto e abre a movimentação de sempre. */
   ACT['mov-escolher'] = function () {
@@ -319,6 +349,7 @@
     '.nx-avisos{display:grid;gap:8px;margin-bottom:12px}.nx-avisos div{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:var(--r-md,10px);background:var(--warn-bg);color:var(--warn);font-size:13.5px;font-weight:600}',
     '.nx-topo{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface-2,var(--surface))}.nx-topo>div{display:flex;flex-direction:column;min-width:0}',
     '.nx-topo .sub{font-size:12px;color:var(--muted)}.nx-topo b{font-size:15px}.nx-margem{max-width:170px}',
+    '.nx-pagar{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface-2,var(--surface))}.nx-dups>div{display:flex;justify-content:space-between;padding:6px 0 0 26px;font-size:13.5px}',
     '.nx-itens{display:grid;gap:10px;margin-top:10px}.nx-item{border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;background:var(--surface)}',
     '.nx-item.confira{border-color:var(--warn)}.nx-item.falta{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}.nx-item.ignorar{opacity:.6}',
     '.nx-it-top{display:flex;gap:12px;justify-content:space-between}.nx-it-nome{min-width:0}.nx-it-nome b{display:block;overflow-wrap:anywhere}.nx-it-nome .sub,.nx-it-val .sub{display:block;font-size:12px;color:var(--muted)}',

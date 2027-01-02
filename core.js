@@ -43,6 +43,7 @@ var Core = (function () {
     CAIXA: ['id_caixa', 'numero', 'status', 'aberto_em', 'aberto_por', 'saldo_inicial', 'fechado_em', 'fechado_por', 'esperado_dinheiro', 'contado_dinheiro', 'diferenca', 'resumo_json', 'observacao'],
     ARQUIVOS: ['id_arquivo', 'chave', 'parte', 'dados', 'atualizado_em'],
     CAIXA_MOVIMENTOS: ['id_movimento', 'id_caixa', 'tipo', 'valor', 'motivo', 'data_hora', 'usuario'],
+    CONTAS_PAGAR: ['id_conta', 'descricao', 'id_fornecedor', 'categoria', 'valor', 'data_vencimento', 'data_pagamento', 'valor_pago', 'status', 'forma_pagamento', 'documento', 'parcela', 'total_parcelas', 'id_grupo', 'id_origem', 'obs', 'id_caixa', 'id_usuario', 'criado_em', 'atualizado_em'],
     CATEGORIAS: ['id_categoria', 'tipo', 'nome', 'descricao', 'status'],
     AUDITORIA: ['id_log', 'data_hora', 'id_usuario', 'nome_usuario', 'modulo', 'acao', 'ip_origem', 'detalhes_json'],
     NUMERACAO: ['tipo_documento', 'ano', 'ultimo_numero', 'prefixo'],
@@ -56,22 +57,22 @@ var Core = (function () {
     ESTOQUE: 'id_estoque', MOVIMENTACOES_ESTOQUE: 'id_movimentacao', ORCAMENTOS: 'id_orcamento',
     ITENS_ORCAMENTO: 'id_item_orcamento', ORDENS_SERVICO: 'id_ordem_servico', ITENS_ORDEM_SERVICO: 'id_item_os',
     PAGAMENTOS: 'id_pagamento', CATEGORIAS: 'id_categoria', AUDITORIA: 'id_log', NUMERACAO: 'tipo_documento',
-    ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo'
+    ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta'
   };
 
-  var VERSAO = '2.1'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.2'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
     ITENS_ORDEM_SERVICO: 'ITS', PAGAMENTOS: 'PAG', CATEGORIAS: 'CAT', AUDITORIA: 'LOG', CONFIGURACOES: 'CFG',
-    PERMISSOES: 'PERM', DOCUMENTOS_FISCAIS: 'DOC', ANEXOS: 'ANX', CAIXA: 'CX', CAIXA_MOVIMENTOS: 'CXM', ARQUIVOS: 'ARQ'
+    PERMISSOES: 'PERM', DOCUMENTOS_FISCAIS: 'DOC', ANEXOS: 'ANX', CAIXA: 'CX', CAIXA_MOVIMENTOS: 'CXM', ARQUIVOS: 'ARQ', CONTAS_PAGAR: 'CP'
   };
 
   /* ================================================================
    * PERFIS E PERMISSÕES
    * ================================================================ */
   var RECURSOS = ['CLIENTES', 'VEICULOS', 'SERVICOS', 'PRODUTOS', 'FORNECEDORES', 'ESTOQUE', 'ORCAMENTOS',
-    'ORDENS_SERVICO', 'PAGAMENTOS', 'FISCAL', 'RELATORIOS', 'CONFIGURACOES', 'USUARIOS', 'AUDITORIA'];
+    'ORDENS_SERVICO', 'PAGAMENTOS', 'FISCAL', 'RELATORIOS', 'CONFIGURACOES', 'USUARIOS', 'AUDITORIA', 'CONTAS_PAGAR'];
   var ACOES = ['CRIAR', 'LER', 'ATUALIZAR', 'EXCLUIR', 'APROVAR'];
   var PERFIS = {
     ADMIN: 'Administrador',
@@ -102,6 +103,12 @@ var Core = (function () {
       linhas.forEach(function (p) {
         if (out[p.recurso]) out[p.recurso][p.acao] = (p.permitido === true || String(p.permitido).toUpperCase() === 'TRUE');
       });
+      // recurso que surgiu depois de o dono mexer nas permissões: vale o padrão do perfil
+      var md = MATRIZ_PADRAO[perfil] || {};
+      RECURSOS.forEach(function (r) {
+        if (linhas.some(function (p) { return p.recurso === r; })) return;
+        (md[r] || md['*'] || '').split(',').forEach(function (a) { if (a) out[r][a] = true; });
+      });
     } else {
       var m = MATRIZ_PADRAO[perfil] || {};
       RECURSOS.forEach(function (r) {
@@ -116,6 +123,12 @@ var Core = (function () {
    * UTILITÁRIOS
    * ================================================================ */
   function Erro(msg) { var e = new Error(msg); e.userMessage = true; return e; }
+  /* Parecido com algo que já existe: a tela pergunta se é outro mesmo e, se for, manda de novo com confirmado. */
+  function Parecido(msg, id) { var e = Erro(msg); e.codigo = 'PARECIDO' + (id ? ':' + id : ''); return e; }
+  function nomeIgual(a, b) { return chaveNomeD(a) !== '' && chaveNomeD(a) === chaveNomeD(b); }
+  function chaveNomeD(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* Placa antiga e Mercosul são a mesma: ABC1234 = ABC1C34 (5º caractere 0-9 vira A-J). */
+  function placaChave(p) { p = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z]{3}[0-9][0-9][0-9]{2}$/.test(p) ? p.slice(0, 4) + 'ABCDEFGHIJ'[Number(p[4])] + p.slice(5) : p; }
   function num(v) {
     if (v === null || v === undefined || v === '') return 0;
     if (typeof v === 'number') return isFinite(v) ? v : 0;
@@ -285,7 +298,7 @@ var Core = (function () {
     CLIENTES: {
       recurso: 'CLIENTES', nome: 'Cliente',
       campos: ['tipo_pessoa', 'nome_razao', 'cpf_cnpj', 'telefone', 'whatsapp', 'email', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'complemento', 'observacoes', 'inscricao_estadual', 'data_nascimento'],
-      validar: function (r, ctx, atual) {
+      validar: function (r, ctx, atual, confirmado) {
         r.tipo_pessoa = r.tipo_pessoa === 'PJ' ? 'PJ' : 'PF';
         if (!r.nome_razao || r.nome_razao.length < 2) throw Erro('Informe o nome do cliente.');
         r.cpf_cnpj = digits(r.cpf_cnpj);
@@ -293,11 +306,19 @@ var Core = (function () {
           var ok = r.tipo_pessoa === 'PJ' ? cnpjValido(r.cpf_cnpj) : cpfValido(r.cpf_cnpj);
           if (!ok) throw Erro((r.tipo_pessoa === 'PJ' ? 'CNPJ' : 'CPF') + ' inválido.');
           var dup = ctx.store.all('CLIENTES').filter(function (c) {
-            return normalizaDoc(c.cpf_cnpj) === normalizaDoc(r.cpf_cnpj) && c.id_cliente !== (atual && atual.id_cliente) && c.status !== 'INATIVO';
+            return normalizaDoc(c.cpf_cnpj) === normalizaDoc(r.cpf_cnpj) && c.id_cliente !== (atual && atual.id_cliente);
           })[0];
-          if (dup) throw Erro('Já existe um cliente com este documento: ' + dup.nome_razao + '.');
+          if (dup) throw Erro('Já existe um cliente com este documento: ' + dup.nome_razao + (dup.status === 'INATIVO' ? ' (inativo). Reative esse cadastro em vez de criar outro.' : '.'));
         }
         ['telefone', 'whatsapp', 'cep'].forEach(function (k) { r[k] = digits(r[k]); });
+        if (!confirmado) {
+          var outros = ctx.store.all('CLIENTES').filter(function (c) { return c.id_cliente !== (atual && atual.id_cliente) && c.status !== 'INATIVO'; });
+          var fones = [r.telefone, r.whatsapp].filter(function (f) { return f && f.length >= 10; });
+          var mesmoFone = fones.length && outros.filter(function (c) { return fones.indexOf(digits(c.telefone)) >= 0 || fones.indexOf(digits(c.whatsapp)) >= 0; })[0];
+          if (mesmoFone) throw Parecido('Já existe um cliente com este telefone: ' + mesmoFone.nome_razao + '. É a mesma pessoa?', mesmoFone.id_cliente);
+          var mesmoNome = (!atual || !nomeIgual(atual.nome_razao, r.nome_razao)) && outros.filter(function (c) { return nomeIgual(c.nome_razao, r.nome_razao); })[0];
+          if (mesmoNome) throw Parecido('Já existe um cliente chamado ' + mesmoNome.nome_razao + '. É a mesma pessoa?', mesmoNome.id_cliente);
+        }
         r.estado = str(r.estado, 2).toUpperCase();
         if (!emailValido(r.email)) throw Erro('E-mail inválido.');
       },
@@ -312,11 +333,19 @@ var Core = (function () {
         must(ctx.store, 'CLIENTES', r.id_cliente, 'Cliente');
         if (!r.modelo) throw Erro('Informe o modelo do veículo.');
         var dup = ctx.store.all('VEICULOS').filter(function (v) {
-          return v.placa === r.placa && v.id_veiculo !== (atual && atual.id_veiculo) && v.status !== 'INATIVO';
+          return placaChave(v.placa) === placaChave(r.placa) && v.id_veiculo !== (atual && atual.id_veiculo);
         })[0];
-        if (dup) throw Erro('Placa já cadastrada.');
+        if (dup) {
+          var dono = byId(ctx.store, 'CLIENTES', dup.id_cliente);
+          throw Erro('A placa ' + dup.placa + ' já está cadastrada' + (dono ? ' no cliente ' + dono.nome_razao : '') + (dup.placa !== r.placa ? ' (mesma placa no modelo antigo/Mercosul)' : '') +
+            (dup.status === 'INATIVO' ? ', mas está inativa. Reative esse veículo em vez de criar outro.' : '. Se o carro mudou de dono, edite o veículo e troque o cliente.'));
+        }
         ['ano_fab', 'ano_mod', 'km_atual'].forEach(function (k) { r[k] = r[k] === '' ? '' : Math.max(0, Math.round(num(r[k]))); });
-        r.chassi = str(r.chassi, 17).toUpperCase();
+        r.chassi = str(r.chassi, 17).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (r.chassi.length === 17) {
+          var dupC = ctx.store.all('VEICULOS').filter(function (v) { return String(v.chassi).toUpperCase() === r.chassi && v.id_veiculo !== (atual && atual.id_veiculo); })[0];
+          if (dupC) throw Erro('Este chassi já está cadastrado no veículo de placa ' + dupC.placa + '.');
+        }
         r.renavam = digits(r.renavam);
       },
       resumo: function (r) { return r.placa + ' ' + r.modelo; }
@@ -326,6 +355,8 @@ var Core = (function () {
       campos: ['codigo', 'nome', 'id_categoria', 'descricao', 'valor_mao_obra', 'tempo_estimado_min', 'codigo_servico_municipal', 'aliquota_iss'],
       validar: function (r, ctx, atual) {
         if (!r.nome) throw Erro('Informe o nome do serviço.');
+        var dupS = ctx.store.all('SERVICOS').filter(function (x) { return x.id_servico !== (atual && atual.id_servico) && x.status !== 'INATIVO' && (nomeIgual(x.nome, r.nome) || (r.codigo && String(x.codigo) === String(r.codigo))); })[0];
+        if (dupS) throw Erro('Já existe o serviço "' + dupS.nome + '"' + (String(dupS.codigo) === String(r.codigo) && r.codigo ? ' com o código ' + r.codigo : '') + '.');
         r.valor_mao_obra = r2(Math.max(0, num(r.valor_mao_obra)));
         r.tempo_estimado_min = Math.max(0, Math.round(num(r.tempo_estimado_min)));
         r.aliquota_iss = r.aliquota_iss === '' ? '' : r2(num(r.aliquota_iss));
@@ -339,7 +370,7 @@ var Core = (function () {
     PRODUTOS: {
       recurso: 'PRODUTOS', nome: 'Produto',
       campos: ['codigo_interno', 'codigo_barras', 'nome', 'descricao', 'id_categoria', 'fabricante', 'id_fornecedor_padrao', 'custo_aquisicao', 'preco_venda', 'estoque_minimo', 'localizacao', 'unidade_medida', 'ncm', 'cest', 'cfop', 'origem', 'csosn'],
-      validar: function (r, ctx, atual) {
+      validar: function (r, ctx, atual, confirmado) {
         if (!r.nome) throw Erro('Informe o nome do produto.');
         r.custo_aquisicao = r2(Math.max(0, num(r.custo_aquisicao)));
         r.preco_venda = r2(Math.max(0, num(r.preco_venda)));
@@ -357,16 +388,27 @@ var Core = (function () {
           })[0];
           if (dup) throw Erro('Código já usado pelo produto "' + dup.nome + '".');
         });
+        if (!confirmado && (!atual || !nomeIgual(atual.nome, r.nome))) {
+          var mesmo = ctx.store.all('PRODUTOS').filter(function (p) { return p.id_produto !== (atual && atual.id_produto) && p.status !== 'INATIVO' && nomeIgual(p.nome, r.nome); })[0];
+          if (mesmo) throw Parecido('Já existe o produto "' + mesmo.nome + '". É outro produto mesmo?', mesmo.id_produto);
+        }
       },
       resumo: function (r) { return r.nome; }
     },
     FORNECEDORES: {
       recurso: 'FORNECEDORES', nome: 'Fornecedor',
       campos: ['razao_social', 'nome_fantasia', 'cnpj_cpf', 'inscricao_estadual', 'telefone', 'whatsapp', 'email', 'endereco_completo', 'contato_responsavel'],
-      validar: function (r) {
+      validar: function (r, ctx, atual, confirmado) {
         if (!r.razao_social) throw Erro('Informe a razão social.');
         r.cnpj_cpf = digits(r.cnpj_cpf);
         if (r.cnpj_cpf && !(cnpjValido(r.cnpj_cpf) || cpfValido(r.cnpj_cpf))) throw Erro('CNPJ/CPF inválido.');
+        var outrosF = ctx.store.all('FORNECEDORES').filter(function (f) { return f.id_fornecedor !== (atual && atual.id_fornecedor); });
+        var dupF = r.cnpj_cpf && outrosF.filter(function (f) { return digits(f.cnpj_cpf) === r.cnpj_cpf; })[0];
+        if (dupF) throw Erro('Já existe um fornecedor com este CNPJ/CPF: ' + (dupF.nome_fantasia || dupF.razao_social) + (dupF.status === 'INATIVO' ? ' (inativo). Reative esse cadastro.' : '.'));
+        if (!confirmado) {
+          var nomeF = outrosF.filter(function (f) { return f.status !== 'INATIVO' && (nomeIgual(f.razao_social, r.razao_social) || (r.nome_fantasia && nomeIgual(f.nome_fantasia, r.nome_fantasia))); })[0];
+          if (nomeF && (!atual || !nomeIgual(atual.razao_social, r.razao_social))) throw Parecido('Já existe o fornecedor ' + (nomeF.nome_fantasia || nomeF.razao_social) + '. É outro mesmo?', nomeF.id_fornecedor);
+        }
         r.telefone = digits(r.telefone); r.whatsapp = digits(r.whatsapp);
         if (!emailValido(r.email)) throw Erro('E-mail inválido.');
       },
@@ -375,9 +417,11 @@ var Core = (function () {
     CATEGORIAS: {
       recurso: 'PRODUTOS', nome: 'Categoria',
       campos: ['tipo', 'nome', 'descricao'],
-      validar: function (r) {
+      validar: function (r, ctx, atual) {
         if (!r.nome) throw Erro('Informe o nome da categoria.');
         r.tipo = r.tipo === 'SERVICO' ? 'SERVICO' : 'PRODUTO';
+        var dupK = ctx.store.all('CATEGORIAS').filter(function (c) { return c.id_categoria !== (atual && atual.id_categoria) && c.tipo === r.tipo && c.status !== 'INATIVO' && nomeIgual(c.nome, r.nome); })[0];
+        if (dupK) throw Erro('Já existe a categoria "' + dupK.nome + '".');
       },
       resumo: function (r) { return r.nome; }
     }
@@ -393,7 +437,7 @@ var Core = (function () {
     var r = {};
     def.campos.forEach(function (c) { if (entrada[c] !== undefined) r[c] = typeof entrada[c] === 'number' ? entrada[c] : str(entrada[c], c === 'observacoes' || c === 'descricao' ? 2000 : 300); });
     if (atual) def.campos.forEach(function (c) { if (r[c] === undefined) r[c] = atual[c]; });
-    def.validar(r, ctx, atual);
+    def.validar(r, ctx, atual, !!d.confirmado);
     var agora = store.now();
     var salvo;
     if (atual) {
@@ -907,7 +951,14 @@ var Core = (function () {
       a_receber: r2(receber.reduce(function (s, p) { return s + num(p.valor_parcela); }, 0)),
       vencidas: receber.filter(function (p) { return String(p.data_vencimento) < dia; }).length,
       orcamentos_abertos: store.all('ORCAMENTOS').filter(function (o) { return o.status === 'ORCAMENTO'; }).length,
-      estoque_baixo: store.all('PRODUTOS').filter(function (p) { return p.status !== 'INATIVO' && num(p.estoque_minimo) > 0 && num(p.estoque_atual) <= num(p.estoque_minimo); }).length
+      estoque_baixo: store.all('PRODUTOS').filter(function (p) { return p.status !== 'INATIVO' && num(p.estoque_minimo) > 0 && num(p.estoque_atual) <= num(p.estoque_minimo); }).length,
+      pagar: ctx.pode('CONTAS_PAGAR', 'LER') ? (function () {
+        var ab = store.all('CONTAS_PAGAR').filter(function (c) { return c.status === 'ABERTA'; }), semana = maisMeses(dia, 0);
+        var ate7 = new Date(dia + 'T12:00:00Z'); ate7.setUTCDate(ate7.getUTCDate() + 7); semana = ate7.toISOString().slice(0, 10);
+        var vencidas = ab.filter(function (c) { return String(c.data_vencimento) < dia; }), hojeL = ab.filter(function (c) { return String(c.data_vencimento) === dia; }), prox = ab.filter(function (c) { return String(c.data_vencimento) > dia && String(c.data_vencimento) <= semana; });
+        var soma = function (l) { return r2(l.reduce(function (s, c) { return s + num(c.valor); }, 0)); };
+        return { vencidas: vencidas.length, valor_vencidas: soma(vencidas), hoje: hojeL.length, valor_hoje: soma(hojeL), semana: prox.length, valor_semana: soma(prox), total: soma(ab) };
+      })() : null
     };
   }
 
@@ -1081,6 +1132,7 @@ var Core = (function () {
       pagamentos: p('PAGAMENTOS') ? recentes(ctx, s.all('PAGAMENTOS'), function (x) { return x.status !== 'PENDENTE'; }, 'data_pagamento') : [],
       documentos: p('FISCAL') ? s.all('DOCUMENTOS_FISCAIS') : [],
       caixas: p('PAGAMENTOS') ? s.all('CAIXA').slice(-40) : [],
+      contas_pagar: p('CONTAS_PAGAR') ? listarPagar(ctx).contas : [],
       caixa_aberto: p('PAGAMENTOS') ? (function () { var cx = caixaAberto(s); return cx ? { caixa: cx, resumo: resumoCaixa(s, cx) } : null; })() : null,
       usuarios: (p('USUARIOS') ? s.all('USUARIOS') : []).map(semSegredos),
       mecanicos: s.all('USUARIOS').filter(function (u) { return u.status === 'ATIVO'; }).map(function (u) { return { id_usuario: u.id_usuario, nome: u.nome, perfil_id: u.perfil_id }; }),
@@ -1382,6 +1434,15 @@ var Core = (function () {
     if (itens.length > 300) throw Erro('A nota tem itens demais (máximo 300).');
     var numero = str(d.numero, 20);
     var produtos = store.all('PRODUTOS');
+    var boletos = Array.isArray(d.contas_pagar) ? d.contas_pagar : [];
+    if (boletos.length) {
+      ctx.exige('CONTAS_PAGAR', 'CRIAR');
+      if (boletos.length > 60) throw Erro('Parcelas demais na nota (máximo 60).');
+      boletos.forEach(function (b, i) {
+        if (!(r2(num(b.valor)) > 0)) throw Erro('Parcela ' + (i + 1) + ' da nota sem valor.');
+        if (!dataValida(b.vencimento)) throw Erro('Parcela ' + (i + 1) + ' da nota sem data de vencimento.');
+      });
+    }
 
     // 1) confere tudo antes de gravar qualquer coisa
     var plano = itens.map(function (it, i) {
@@ -1441,11 +1502,125 @@ var Core = (function () {
       movimentar(ctx, { id_produto: p.prod.id_produto, tipo: 'ENTRADA', quantidade: p.qtd, custo_unitario: p.custo, id_origem: origemNota(chave), motivo: motivo }, true);
       total += p.qtd * p.custo;
     });
+    if (boletos.length) {
+      var grupoNota = boletos.length > 1 ? store.uuid() : '', descNota = 'NF ' + (numero || chave.slice(25, 34).replace(/^0+/, '')) + ' · ' + (str(f.fantasia, 60) || str(f.razao, 60) || cnpj);
+      store.insertMany('CONTAS_PAGAR', boletos.map(function (b, i) {
+        return { id_conta: novoId(store, 'CONTAS_PAGAR'), descricao: descNota, id_fornecedor: forn.id_fornecedor, categoria: 'FORNECEDORES', valor: r2(num(b.valor)), data_vencimento: b.vencimento,
+          data_pagamento: '', valor_pago: '', status: 'ABERTA', forma_pagamento: '', documento: str(b.documento, 60), parcela: boletos.length > 1 ? i + 1 : '', total_parcelas: boletos.length > 1 ? boletos.length : '',
+          id_grupo: grupoNota, id_origem: origemNota(chave), obs: '', id_caixa: '', id_usuario: ctx.user.nome, criado_em: agora, atualizado_em: agora };
+      }));
+    }
     ctx.log('ESTOQUE', 'ENTRADA_NOTA', motivo + ': ' + plano.length + ' item(ns), ' + criados + ' produto(s) novo(s), total ' + r2(total).toFixed(2) + ' · chave ' + chave);
     var ids = plano.map(function (p) { return p.prod.id_produto; });
     var finais = store.all('PRODUTOS').filter(function (x) { return ids.indexOf(x.id_produto) >= 0; });
     return { chave: chave, itens: plano.length, criados: criados, fornecedor: byId(store, 'FORNECEDORES', forn.id_fornecedor), fornecedor_novo: fornNovo,
-      total: r2(total), produtos: veCusto(ctx) ? finais : semCampos(finais, CUSTO) };
+      total: r2(total), contas_pagar: boletos.length, produtos: veCusto(ctx) ? finais : semCampos(finais, CUSTO) };
+  }
+
+
+  /* ================================================================
+   * CONTAS A PAGAR (fornecedores, aluguel, luz, salários, impostos...)
+   * Status: ABERTA, PAGA ou CANCELADA. Vencida = aberta com vencimento antes de hoje.
+   * ================================================================ */
+  var CATEGORIAS_PAGAR = ['FORNECEDORES', 'ALUGUEL', 'ENERGIA_AGUA', 'TELEFONE_INTERNET', 'SALARIOS', 'IMPOSTOS', 'FERRAMENTAS', 'MANUTENCAO', 'OUTROS'];
+  function dataValida(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T12:00:00Z')); }
+  function maisMeses(data, n) {
+    var p = data.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1 + n, 1, 12));
+    var ult = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate();
+    d.setUTCDate(Math.min(p[2], ult));
+    return d.toISOString().slice(0, 10);
+  }
+  function contaRepetida(store, c, ignorarId) {
+    return store.all('CONTAS_PAGAR').filter(function (x) {
+      if (x.status === 'CANCELADA' || x.id_conta === ignorarId) return false;
+      var mesmoDono = c.id_fornecedor ? x.id_fornecedor === c.id_fornecedor : nomeIgual(x.descricao, c.descricao);
+      return mesmoDono && Math.abs(num(x.valor) - num(c.valor)) < 0.005 && String(x.data_vencimento) === String(c.data_vencimento);
+    })[0] || null;
+  }
+  function listarPagar(ctx) {
+    ctx.exige('CONTAS_PAGAR', 'LER');
+    var corte = maisMeses(hoje(ctx.store), -24);
+    return { contas: ctx.store.all('CONTAS_PAGAR').filter(function (c) { return c.status === 'ABERTA' || String(c.data_vencimento) >= corte; }), categorias: CATEGORIAS_PAGAR };
+  }
+  function salvarPagar(ctx, d) {
+    var store = ctx.store, e = d.conta || {}, agora = store.now();
+    var atual = e.id_conta ? must(store, 'CONTAS_PAGAR', e.id_conta, 'Conta') : null;
+    ctx.exige('CONTAS_PAGAR', atual ? 'ATUALIZAR' : 'CRIAR');
+    if (atual && atual.status !== 'ABERTA') throw Erro('Só dá para editar conta em aberto. Desfaça o pagamento antes.');
+    var c = { descricao: str(e.descricao, 150), id_fornecedor: str(e.id_fornecedor, 60), categoria: CATEGORIAS_PAGAR.indexOf(e.categoria) >= 0 ? e.categoria : 'OUTROS',
+      valor: r2(num(e.valor)), data_vencimento: str(e.data_vencimento, 10), documento: str(e.documento, 60), obs: str(e.obs, 500) };
+    if (c.id_fornecedor) must(store, 'FORNECEDORES', c.id_fornecedor, 'Fornecedor');
+    if (!c.descricao) { var fo = c.id_fornecedor && byId(store, 'FORNECEDORES', c.id_fornecedor); c.descricao = fo ? (fo.nome_fantasia || fo.razao_social) : ''; }
+    if (!c.descricao) throw Erro('Informe a descrição da conta (ex.: Aluguel, Luz, Peças Norte).');
+    if (!(c.valor > 0)) throw Erro('Informe o valor da conta.');
+    if (!dataValida(c.data_vencimento)) throw Erro('Informe a data de vencimento.');
+    if (atual) {
+      if (!d.confirmado) { var rep1 = contaRepetida(store, c, atual.id_conta); if (rep1) throw Parecido('Já existe uma conta igual: ' + rep1.descricao + ', ' + r2(rep1.valor).toFixed(2).replace('.', ',') + ', vence ' + rep1.data_vencimento.split('-').reverse().join('/') + '. É outra mesmo?', rep1.id_conta); }
+      c.atualizado_em = agora;
+      var salva = store.update('CONTAS_PAGAR', atual.id_conta, c);
+      ctx.log('CONTAS_PAGAR', 'ATUALIZAR', 'Conta alterada: ' + salva.descricao);
+      return { contas: [salva] };
+    }
+    var n = Math.max(1, Math.min(60, Math.round(num(d.vezes) || 1))), modo = d.modo === 'PARCELAS' ? 'PARCELAS' : 'MENSAL';
+    if (c.documento && c.id_fornecedor) {
+      var docRep = store.all('CONTAS_PAGAR').filter(function (x) { return x.status !== 'CANCELADA' && x.id_fornecedor === c.id_fornecedor && String(x.documento) === c.documento; })[0];
+      if (docRep) throw Erro('O documento ' + c.documento + ' deste fornecedor já foi lançado: ' + docRep.descricao + '.');
+    }
+    var grupo = n > 1 ? store.uuid() : '', novas = [], totalCent = Math.round(c.valor * 100);
+    for (var i = 0; i < n; i++) {
+      var v = modo === 'PARCELAS' ? (Math.floor(totalCent / n) + (i < totalCent % n ? 1 : 0)) / 100 : c.valor;
+      var x = Object.assign({}, c, { valor: r2(v), data_vencimento: maisMeses(c.data_vencimento, i), parcela: n > 1 ? i + 1 : '', total_parcelas: n > 1 ? n : '', id_grupo: grupo });
+      if (!d.confirmado) { var rep2 = contaRepetida(store, x, ''); if (rep2) throw Parecido('Já existe uma conta igual: ' + rep2.descricao + ', ' + r2(rep2.valor).toFixed(2).replace('.', ',') + ', vence ' + rep2.data_vencimento.split('-').reverse().join('/') + '. É outra mesmo?', rep2.id_conta); }
+      novas.push(Object.assign(x, { id_conta: novoId(store, 'CONTAS_PAGAR'), status: 'ABERTA', data_pagamento: '', valor_pago: '', forma_pagamento: '', id_origem: '', id_caixa: '', id_usuario: ctx.user.nome, criado_em: agora, atualizado_em: agora }));
+    }
+    store.insertMany('CONTAS_PAGAR', novas);
+    ctx.log('CONTAS_PAGAR', 'CRIAR', 'Conta a pagar: ' + c.descricao + (n > 1 ? ' (' + n + 'x)' : '') + ', ' + r2(c.valor).toFixed(2));
+    return { contas: novas };
+  }
+  function baixarPagar(ctx, d) {
+    ctx.exige('CONTAS_PAGAR', 'ATUALIZAR');
+    var store = ctx.store, c = must(store, 'CONTAS_PAGAR', d.id, 'Conta');
+    if (c.status === 'PAGA') throw Erro('Esta conta já foi paga.');
+    if (c.status !== 'ABERTA') throw Erro('Esta conta foi cancelada.');
+    var data = str(d.data_pagamento, 10) || hoje(store);
+    if (!dataValida(data)) throw Erro('Data de pagamento inválida.');
+    if (data > hoje(store)) throw Erro('A data do pagamento não pode ser depois de hoje.');
+    var valor = d.valor_pago === undefined || d.valor_pago === '' ? num(c.valor) : r2(num(d.valor_pago));
+    if (!(valor > 0)) throw Erro('Informe o valor pago.');
+    var patch = { status: 'PAGA', data_pagamento: data, valor_pago: valor, forma_pagamento: str(d.forma, 20).toUpperCase() || 'PIX', atualizado_em: store.now() };
+    if (d.do_caixa) {
+      var cx = caixaAberto(store);
+      if (!cx) throw Erro('O caixa está fechado. Abra o caixa ou desmarque "Saiu do caixa".');
+      store.insert('CAIXA_MOVIMENTOS', { id_movimento: novoId(store, 'CAIXA_MOVIMENTOS'), id_caixa: cx.id_caixa, tipo: 'SANGRIA', valor: valor, motivo: 'Pagamento: ' + str(c.descricao, 120), data_hora: store.now(), usuario: ctx.user.nome });
+      patch.id_caixa = cx.id_caixa; patch.forma_pagamento = 'DINHEIRO';
+    }
+    var salva = store.update('CONTAS_PAGAR', c.id_conta, patch);
+    ctx.log('CONTAS_PAGAR', 'PAGAR', 'Conta paga: ' + c.descricao + ', ' + valor.toFixed(2) + (d.do_caixa ? ' (saiu do caixa)' : ''));
+    return { contas: [salva] };
+  }
+  function desfazerPagar(ctx, d) {
+    ctx.exige('CONTAS_PAGAR', 'EXCLUIR');
+    var store = ctx.store, c = must(store, 'CONTAS_PAGAR', d.id, 'Conta');
+    if (c.status !== 'PAGA') throw Erro('Esta conta não está paga.');
+    var aviso = '';
+    if (c.id_caixa) {
+      var cx = byId(store, 'CAIXA', c.id_caixa);
+      if (cx && cx.status === 'ABERTO') store.insert('CAIXA_MOVIMENTOS', { id_movimento: novoId(store, 'CAIXA_MOVIMENTOS'), id_caixa: cx.id_caixa, tipo: 'SUPRIMENTO', valor: num(c.valor_pago), motivo: 'Pagamento desfeito: ' + str(c.descricao, 120), data_hora: store.now(), usuario: ctx.user.nome });
+      else aviso = 'O caixa daquele dia já fechou: o dinheiro não volta sozinho para o caixa.';
+    }
+    var salva = store.update('CONTAS_PAGAR', c.id_conta, { status: 'ABERTA', data_pagamento: '', valor_pago: '', forma_pagamento: '', id_caixa: '', atualizado_em: store.now() });
+    ctx.log('CONTAS_PAGAR', 'DESFAZER', 'Pagamento desfeito: ' + c.descricao);
+    return { contas: [salva], aviso: aviso };
+  }
+  function cancelarPagar(ctx, d) {
+    ctx.exige('CONTAS_PAGAR', 'EXCLUIR');
+    var store = ctx.store, c = must(store, 'CONTAS_PAGAR', d.id, 'Conta');
+    if (c.status !== 'ABERTA') throw Erro('Só dá para cancelar conta em aberto.');
+    var alvo = d.escopo === 'PROXIMAS' && c.id_grupo ? store.all('CONTAS_PAGAR').filter(function (x) { return x.id_grupo === c.id_grupo && x.status === 'ABERTA' && String(x.data_vencimento) >= String(c.data_vencimento); }) : [c];
+    var agora = store.now();
+    var feitas = alvo.map(function (x) { return store.update('CONTAS_PAGAR', x.id_conta, { status: 'CANCELADA', atualizado_em: agora }); });
+    ctx.log('CONTAS_PAGAR', 'CANCELAR', 'Cancelada(s) ' + feitas.length + ': ' + c.descricao);
+    return { contas: feitas };
   }
 
   /* ================================================================
@@ -1460,6 +1635,11 @@ var Core = (function () {
     'estoque.movimentar': { fn: function (ctx, d) { return movimentar(ctx, d, false); } },
     'estoque.nota': { fn: entradaNota },
     'estoque.nota.verificar': { ro: true, fn: verificarNota },
+    'pagar.listar': { ro: true, fn: listarPagar },
+    'pagar.salvar': { fn: salvarPagar },
+    'pagar.baixar': { fn: baixarPagar },
+    'pagar.desfazer': { fn: desfazerPagar },
+    'pagar.cancelar': { fn: cancelarPagar },
     'orc.obter': { ro: true, fn: obterOrcamento },
     'orc.salvar': { fn: salvarOrcamento },
     'orc.status': { fn: statusOrcamento },
