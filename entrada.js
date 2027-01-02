@@ -361,7 +361,7 @@ ACT['pin'] = function () {
       var f = $('form', el), c = f.elements;
       async function salvar(pin) { await api('definirPin', { senha: c.senha ? c.senha.value : '', pin: pin }); u.tem_pin = !!pin; close(); render(); toast(pin ? 'PIN ligado.' : 'PIN desligado.'); }
       aoEnviar(f, 'Salvando…', async function () { if (!/^\d{6}$/.test(c.pin.value)) throw new Error('Digite o PIN de 6 números.'); await salvar(c.pin.value); });
-      if (u.tem_pin) $('#p0', el).onclick = function () { busy(this, function () { return salvar(''); }); };
+      if (u.tem_pin) $('#p0', el).onclick = function () { var b = this; certeza('Desligar o PIN?', ['Quem pegar este aparelho desbloqueado consegue abrir o Pátio.'], 'Desligar o PIN').then(function (ok) { if (ok) busy(b, function () { return salvar(''); }); }); };
     }
   });
 };
@@ -370,7 +370,7 @@ ACT['aparelhos'] = function () {
   api('aparelhos').then(function (r) {
     var b = $('.m-b', m.el);
     b.innerHTML = '<div class="alist">' + r.map(function (x) { return '<div class="a"><div class="ic" style="background:var(--neutral-bg)">' + ic('celular', 'sm') + '</div><div class="tx"><b>' + esc(x.aparelho) + '</b><small>' + (x.atual ? 'Este aparelho' : 'Entrou em ' + dhBR(x.criadaEm)) + '</small></div>' + (x.atual ? '' : '<button class="btn sm danger" data-d="' + esc(x.id) + '">Desconectar</button>') + '</div>'; }).join('') + '</div>';
-    b.onclick = function (e) { var d = e.target.closest('[data-d]'); if (d) busy(d, function () { return api('desconectarAparelho', { id: d.dataset.d }).then(function () { d.closest('.a').remove(); toast('Aparelho desconectado.'); }); }); };
+    b.onclick = function (e) { var d = e.target.closest('[data-d]'); if (d) certeza('Desconectar este aparelho?', ['Ele sai do Pátio na hora.', 'Para usar de novo nele, será preciso entrar outra vez.'], 'Desconectar').then(function (ok) { if (ok) busy(d, function () { return api('desconectarAparelho', { id: d.dataset.d }).then(function () { d.closest('.a').remove(); toast('Aparelho desconectado.'); }); }); }); };
   }).catch(function (e) { m.close(); erro(e); });
 };
 function mostrarNovidades(soNovas) {

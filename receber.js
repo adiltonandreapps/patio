@@ -84,14 +84,14 @@
         if ((x = $('#rc-edit', el))) x.onclick = function () { close(); form(p); };
         if ((x = $('#rc-rec', el))) x.onclick = function () { close(); ACT['baixar']({ id: p.id_pagamento }); };
         if ((x = $('#rc-desf', el))) x.onclick = function () {
-          confirmar('Desfazer recebimento?', 'A conta volta a ficar a receber. Se foi em dinheiro e o caixa daquele dia já fechou, o valor sai do caixa de hoje.', { ok: 'Desfazer' }).then(function (ok) {
+          certeza('Desfazer recebimento?', ['A conta volta a ficar a receber.', 'O valor sai do total recebido.', p.forma_recebimento === 'DINHEIRO' ? 'O dinheiro sai do caixa. Se o daquele dia já fechou, sai do de hoje.' : ''], 'Desfazer').then(function (ok) {
             if (ok) busy(x, function () { return api('receber.desfazer', { id: p.id_pagamento }).then(function (r) { close(); toast('Recebimento desfeito.'); guardar(r.pagamentos); }); });
           });
         };
         if ((x = $('#rc-canc', el))) x.onclick = function () {
           var n = p.id_grupo ? S.d.pagamentos.filter(function (y) { return y.id_grupo === p.id_grupo && y.status === 'PENDENTE' && String(y.data_vencimento) > String(p.data_vencimento); }).length : 0;
           modal({
-            title: 'Cancelar conta?', body: '<p style="margin:0;color:var(--text-2)">A conta some da lista de contas a receber. O histórico fica guardado.</p>',
+            title: 'Cancelar conta?', body: '<div class="banner bad" style="margin:0">' + ic('alert') + '<div class="tx"><b>O que acontece</b><ul class="conseq"><li>A conta some das contas a receber, e o app para de lembrar você de cobrar.</li><li>Não dá para desfazer.</li></ul></div></div>',
             foot: '<button class="btn ghost" data-close>Voltar</button>' + (n ? '<button class="btn danger" id="rk-todas">Esta e as ' + n + ' próximas</button>' : '') + '<button class="btn danger solid" id="rk-uma">Só esta</button>',
             onMount: function (e2, close2) {
               function vai(escopo, b) { busy(b, function () { return api('receber.cancelar', { id: p.id_pagamento, escopo: escopo }).then(function (r) { close2(); close(); toast(r.pagamentos.length > 1 ? r.pagamentos.length + ' contas canceladas.' : 'Conta cancelada.'); guardar(r.pagamentos); }); }); }

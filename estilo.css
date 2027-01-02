@@ -686,3 +686,10 @@ svg.g { stroke: none; }
 
 /* abas de Configurações: quebram em linhas, nenhuma fica escondida */
 #cab { flex-wrap: wrap; overflow: visible; }
+
+/* lista do que acontece, nas confirmações */
+.conseq { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; }
+.conseq li { line-height: 1.4; }
+.tx .conseq b { display: inline; }
+.banner.bad { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 30%, transparent); color: var(--text); }
+.banner.bad > svg { color: var(--bad); }

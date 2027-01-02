@@ -312,7 +312,7 @@
     if (n) enviar(fila[0]());
   };
   ACT['promo-fim'] = function (d, el) {
-    confirmar('Encerrar promoção?', 'Ela não poderá mais ser enviada. O histórico fica guardado.', { ok: 'Encerrar', perigo: true }).then(function (ok) {
+    certeza('Encerrar promoção?', ['Ela não pode mais ser enviada a ninguém.', '<b>Não dá para reabrir.</b> Se precisar, crie outra.'], 'Encerrar').then(function (ok) {
       if (ok) busy(el, function () { return api('promo.encerrar', { id: d.id }).then(function (r) { guardar('promocoes', 'id_promocao', r.promocao); toast('Promoção encerrada.'); render(); }); });
     });
   };

@@ -205,7 +205,8 @@ function modal(o) {
     if (o.onClose) o.onClose(v);
   }
   modais.push(close);
-  ov.addEventListener('mousedown', function (e) { if (e.target === ov && !o.sticky) close(); });
+  ov.addEventListener('mousedown', function (e) { if (e.target === ov && !o.sticky && !close.mexeu) close(); });
+  if (o.cls !== 'cmd') ov.addEventListener('input', function () { close.mexeu = true; }); // já digitou: toque fora ou Esc não joga fora
   $$('[data-close]', el).forEach(function (b) { b.addEventListener('click', function () { close(); }); });
   initCampos(el);
   if (o.onMount) o.onMount(el, close);
@@ -216,7 +217,7 @@ function confirmar(titulo, texto, opts) {
   opts = opts || {};
   return new Promise(function (res) {
     var m = modal({
-      title: titulo, body: '<p style="margin:0;color:var(--text-2)">' + texto + '</p>' + (opts.campo ? '<div class="field" style="margin-top:14px"><label>' + esc(opts.campo) + '</label><textarea class="inp" id="cf-txt" rows="3" autofocus></textarea></div>' : ''),
+      title: titulo, body: (texto ? '<p style="margin:0;color:var(--text-2)">' + texto + '</p>' : '') + (opts.lista ? '<div class="banner ' + (opts.perigo ? 'bad' : 'warn') + '" style="margin:' + (texto ? '14px' : '0') + ' 0 0">' + ic('alert') + '<div class="tx"><b>O que acontece</b><ul class="conseq"><li>' + opts.lista.filter(Boolean).join('</li><li>') + '</li></ul></div></div>' : '') + (opts.campo ? '<div class="field" style="margin-top:14px"><label>' + esc(opts.campo) + '</label><textarea class="inp" id="cf-txt" rows="3" autofocus>' + esc(opts.valor || '') + '</textarea></div>' : ''),
       foot: '<button class="btn ghost" data-close>Voltar</button><button class="btn ' + (opts.perigo ? 'danger solid' : 'primary') + '" id="cf-ok">' + esc(opts.ok || 'Confirmar') + '</button>',
       onClose: function (v) { res(v === undefined ? false : v); },
       onMount: function (el, close) {
@@ -231,8 +232,10 @@ function confirmar(titulo, texto, opts) {
     });
   });
 }
+/* Antes de tudo que apaga, cancela ou mexe em dinheiro, estoque e acesso: pergunta e diz o que acontece. */
+function certeza(titulo, lista, ok, opts) { return confirmar(titulo, '', Object.assign({ lista: lista, ok: ok, perigo: true }, opts || {})); }
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape' && modais.length) { modais[modais.length - 1](); return; }
+  if (e.key === 'Escape' && modais.length) { if (!modais[modais.length - 1].mexeu) modais[modais.length - 1](); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.d) { e.preventDefault(); buscaGlobal(); }
 });
 
@@ -542,7 +545,16 @@ function desenharNav(rota) {
 /* ---------------- Roteador ---------------- */
 var VIEWS = {};
 function go(p) { if (location.hash === '#/' + p) render(); else location.hash = '#/' + p; }
-window.addEventListener('hashchange', function () { modais.slice().forEach(function (c) { c(); }); if (S.d) render(); });
+function naoSalvo() { return !!(S.d && S.editing && E && E.dirty); }
+window.addEventListener('beforeunload', function (e) { if (naoSalvo() && !S.demo) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('hashchange', function () {
+  if (naoSalvo() && S.path && S.path !== location.hash) {
+    var destino = location.hash;
+    history.replaceState(null, '', S.path);
+    certeza('Sair sem salvar?', ['O que você mudou neste ' + (E.kind === 'orc' ? 'orçamento' : 'atendimento') + ' será perdido.', 'Para guardar, toque em Voltar e depois em Salvar.'], 'Sair sem salvar').then(function (ok) { if (ok) { E.dirty = false; location.hash = destino; } });
+    return;
+  }
+  modais.slice().forEach(function (c) { c(); }); if (S.d) render(); });
 function render() {
   if (!S.d) return;
   if (!$('#view')) montarShell();
@@ -731,7 +743,8 @@ ACT['row'] = function (d) {
 };
 ACT['status-cad'] = function (d, el) {
   var ativo = d.st === 'ATIVO';
-  confirmar(ativo ? 'Reativar cadastro?' : 'Inativar cadastro?', ativo ? 'O registro voltará a aparecer nas buscas.' : 'O registro deixa de aparecer nas buscas, mas o histórico é mantido.', { ok: ativo ? 'Reativar' : 'Inativar', perigo: !ativo })
+  var oQue = { CLIENTES: ['O cliente some das buscas, da venda e das listas de mensagens.', 'Os veículos e o histórico dele continuam guardados.'], VEICULOS: ['O veículo some das buscas e não entra em OS nova.', 'O lembrete de revisão dele para de aparecer.'], PRODUTOS: ['A peça some da venda, do orçamento e da OS.', 'O estoque dela fica parado, sem aviso de repor.'], SERVICOS: ['O serviço some da venda, do orçamento e da OS.'], FORNECEDORES: ['O fornecedor some das buscas.', 'As contas a pagar dele continuam.'] }[d.ent] || ['O cadastro some das buscas.'];
+  (ativo ? confirmar('Reativar cadastro?', 'O registro voltará a aparecer nas buscas.', { ok: 'Reativar' }) : certeza('Tem certeza que quer inativar?', oQue.concat('Você pode reativar depois, no filtro Inativos.'), 'Inativar'))
     .then(function (ok) {
       if (!ok) return;
       busy(el, function () { return api('cadastro.status', { entidade: d.ent, id: d.id, status: d.st }).then(function (r) { upsert(d.list, Core.PK[d.ent], r.registro); toast(ativo ? 'Reativado.' : 'Inativado.'); render(); }); });
@@ -1349,7 +1362,10 @@ ACT['mov'] = function (d) {
       $('#salvar', el).onclick = function () {
         var r; try { r = lerForm(el, campos); } catch (e) { return erro(e); }
         r.id_produto = p.id_produto;
-        busy(this, function () { return api('estoque.movimentar', r).then(function (x) { upsert('produtos', 'id_produto', x.produto); close(); toast('Estoque atualizado: ' + nint(x.produto.estoque_atual) + ' ' + (x.produto.unidade_medida || 'UN')); render(); }); });
+        var bt = this, un = ' ' + (p.unidade_medida || 'UN'), de = num(p.estoque_atual), para = r.tipo === 'AJUSTE' ? num(r.quantidade) : de - num(r.quantidade);
+        (r.tipo === 'ENTRADA' ? Promise.resolve(true) : certeza(r.tipo === 'AJUSTE' ? 'Mudar o saldo do estoque?' : 'Dar saída no estoque?', ['<b>' + esc(p.nome) + '</b> vai de ' + nint(de) + un + ' para <b>' + nint(para) + un + '</b>.', r.tipo === 'AJUSTE' ? 'O saldo atual é trocado pelo que você contou.' : 'A peça sai sem venda: não entra dinheiro no caixa.', 'Fica registrado no histórico com o seu nome.'], 'Confirmar')).then(function (ok) { if (!ok) return;
+        busy(bt, function () { return api('estoque.movimentar', r).then(function (x) { upsert('produtos', 'id_produto', x.produto); close(); toast('Estoque atualizado: ' + nint(x.produto.estoque_atual) + ' ' + (x.produto.unidade_medida || 'UN')); render(); }); });
+        });
       };
     }
   });
@@ -1466,7 +1482,7 @@ VIEWS.fiscal = {
 };
 ACT['fis-consultar'] = function (d, el) { busy(el, function () { return api('fiscal.consultar', { id: d.id }).then(function (r) { upsert('documentos', 'id_documento', r.documento); toast('Status: ' + r.documento.status); render(); }); }); };
 ACT['fis-cancelar'] = function (d, el) {
-  confirmar('Cancelar documento fiscal?', 'O cancelamento é enviado à SEFAZ/prefeitura e não pode ser desfeito. NFC-e só pode ser cancelada dentro do prazo do seu estado.', { campo: 'Justificativa (mín. 15 caracteres)', min: 15, minMsg: 'A justificativa precisa ter ao menos 15 caracteres.', ok: 'Cancelar documento', perigo: true })
+  certeza('Cancelar documento fiscal?', ['A nota deixa de valer na SEFAZ ou na prefeitura.', '<b>Não dá para desfazer.</b>', 'Existe um prazo para cancelar; se já passou, fale com o contador.', 'A venda não é estornada por aqui. Para isso, abra a venda e toque em Cancelar e estornar.'], 'Cancelar documento', { campo: 'Justificativa (mín. 15 caracteres)', min: 15, minMsg: 'A justificativa precisa ter ao menos 15 caracteres.' })
     .then(function (just) { if (!just) return; busy(el, function () { return api('fiscal.cancelar', { id: d.id, justificativa: just }).then(function (r) { upsert('documentos', 'id_documento', r.documento); toast('Documento ' + r.documento.status.toLowerCase() + '.'); if (!S.editing) render(); else render(); }); }); });
 };
 
@@ -1697,7 +1713,12 @@ function ligarDelegados(v) {
   });
   v.addEventListener('click', function (e) {
     var rm = e.target.closest('[data-rm]');
-    if (rm) { E.itens.splice(+rm.dataset.rm, 1); E.dirty = true; desenharItens(v); return; }
+    if (rm) {
+      var tirar = function () { E.itens.splice(+rm.dataset.rm, 1); E.dirty = true; desenharItens(v); }, itR = E.itens[+rm.dataset.rm];
+      if (E.novo || !itR || !itR.descricao) tirar();
+      else certeza('Tirar este item?', [esc(itR.descricao) + ', ' + brl(itR.valor_total) + ', sai ' + (E.kind === 'orc' ? 'do orçamento' : 'da OS') + '.', 'O total diminui. Só vale depois de salvar.'], 'Tirar item').then(function (ok) { if (ok) tirar(); });
+      return;
+    }
     var st = e.target.closest('[data-st]');
     if (st && !st.disabled && st.dataset.st !== E.rec.status) return mudarStatusOS(v, st.dataset.st, st);
     var b = e.target.closest('[data-ed]');
@@ -1763,7 +1784,7 @@ function acaoEditor(v, a, btn) {
   if (a === 'aprovar' || a === 'reabrir' || a === 'cancelar-orc') {
     var st = { aprovar: 'APROVADO', reabrir: 'ORCAMENTO', 'cancelar-orc': 'CANCELADO' }[a];
     var go2 = function () { return busy(btn, function () { return salvarSeSujo(v).then(function () { return api('orc.status', { id: r.id_orcamento, status: st }); }).then(function (x) { E.rec = x.orcamento; upsert('orcamentos', 'id_orcamento', x.orcamento); toast('Orçamento ' + ST_ORC[st][1].toLowerCase() + '.'); desenharEditor(v); recarregar(true); }); }); };
-    return a === 'cancelar-orc' ? confirmar('Cancelar orçamento?', 'Ele poderá ser reaberto depois.', { ok: 'Cancelar orçamento', perigo: true }).then(function (ok) { if (ok) go2(); }) : go2();
+    return a === 'cancelar-orc' ? certeza('Cancelar orçamento?', ['Ele sai da lista de orçamentos em aberto.', 'Você pode reabrir depois.'], 'Cancelar orçamento').then(function (ok) { if (ok) go2(); }) : go2();
   }
   if (a === 'reprovar') return confirmar('Orçamento reprovado', 'Registre o motivo — isso ajuda a entender as vendas perdidas.', { campo: 'Motivo (ex.: preço, vai pensar, fez em outro lugar)', ok: 'Registrar' }).then(function (m) {
     if (!m) return; busy(btn, function () { return salvarSeSujo(v).then(function () { return api('orc.status', { id: r.id_orcamento, status: 'REPROVADO', motivo: m }); }).then(function (x) { E.rec = x.orcamento; upsert('orcamentos', 'id_orcamento', x.orcamento); toast('Registrado.'); desenharEditor(v); }); });
@@ -1786,9 +1807,53 @@ function acaoEditor(v, a, btn) {
       });
     }, E.rec.numero_sequencial);
   }).catch(erro);
-  if (a === 'cancelar-os') return confirmar(r.status === 'ENTREGUE' ? 'Cancelar e estornar?' : 'Cancelar OS?', r.status === 'ENTREGUE' ? 'As peças voltam ao estoque e os pagamentos são marcados como estornados. Esta ação fica registrada na auditoria.' : 'A OS ficará cancelada e não poderá ser editada.', { campo: 'Motivo do cancelamento', ok: 'Cancelar OS', perigo: true })
-    .then(function (m) { if (!m) return; busy(btn, function () { return api('os.status', { id: r.id_ordem_servico, status: 'CANCELADA', motivo: m }).then(function (x) { E.rec = x.os; upsert('ordens', 'id_ordem_servico', x.os); toast('OS cancelada.'); desenharEditor(v); recarregar(true); }); }); });
+  if (a === 'cancelar-os') return cancelarOS(v, btn);
   if (a === 'nfce' || a === 'nfse' || a === 'nfe') return emitirFiscal(r.id_ordem_servico, a.toUpperCase(), btn, function (doc) { E.docs.push(doc); desenharEditor(v); });
+}
+/* Venda com nota: primeiro a nota, depois o estorno. Tudo em sequência, sem sair da tela. */
+var NOME_NOTA = { NFCE: 'NFC-e', NFE: 'NF-e', NFSE: 'NFS-e' };
+function cancelarOS(v, btn, motivo) {
+  var r = E.rec, nota = E.docs.filter(function (d) { return d.status === 'AUTORIZADO' || d.status === 'PROCESSANDO'; })[0], entregue = r.status === 'ENTREGUE';
+  if (nota) return notaAntes(v, btn, nota, motivo);
+  var tipo = r.tipo === 'VENDA' ? 'venda' : 'OS';
+  certeza(entregue ? 'Cancelar e estornar?' : 'Cancelar ' + tipo + '?', entregue ? ['As peças voltam para o estoque.', 'O pagamento é estornado e sai do faturamento. Se foi em dinheiro, sai do caixa.', E.pag.some(function (p) { return p.status === 'PENDENTE'; }) ? 'As parcelas a receber são canceladas.' : '', '<b>Não dá para desfazer.</b> Para vender de novo, faça outra ' + tipo + '.'] : ['A ' + tipo + ' sai do pátio e não pode mais ser editada.', '<b>Não dá para desfazer.</b>'],
+    entregue ? 'Cancelar e estornar' : 'Cancelar ' + tipo, { campo: 'Motivo do cancelamento', valor: motivo }).then(function (m) {
+    if (!m) return;
+    busy(btn, function () {
+      return api('os.status', { id: r.id_ordem_servico, status: 'CANCELADA', motivo: m }).then(function (x) { E.rec = x.os; E.dirty = false; upsert('ordens', 'id_ordem_servico', x.os); toast(entregue ? 'Cancelada e estornada.' : 'OS cancelada.'); desenharEditor(v); recarregar(true); }, function (e) {
+        /* A nota saiu por outro aparelho depois que esta tela abriu. */
+        if (String(e.codigo || '').indexOf('NOTA:') !== 0) throw e;
+        return api('os.obter', { id: r.id_ordem_servico }).then(function (x) { E.docs = x.documentos || []; cancelarOS(v, btn, m); });
+      });
+    });
+  });
+}
+function notaAntes(v, btn, nota, motivo) {
+  var proc = nota.status === 'PROCESSANDO', podeC = pode('FISCAL', 'APROVAR'), nome = (NOME_NOTA[nota.modelo] || nota.modelo) + (nota.numero ? ' nº ' + nota.numero : '');
+  modal({
+    title: 'Esta ' + (E.rec.tipo === 'VENDA' ? 'venda' : 'OS') + ' tem nota fiscal', sub: proc ? 'A nota ainda está sendo processada.' : 'Cancele a nota primeiro. Depois o estorno continua daqui.',
+    body: '<div class="pick"><div class="ava">' + ic('receipt', 'sm') + '</div><div class="tx"><b>' + esc(nome) + '</b><small>' + dhBR(nota.criado_em) + ' · ' + brl(nota.valor_total) + '</small></div>' + pill(ST_FIS, nota.status) + '</div>' +
+      (proc ? '' : podeC ? '<div class="field" style="margin-top:16px"><label for="nj">Por que está cancelando? (mínimo 15 letras)</label><textarea class="inp" id="nj" rows="3" maxlength="255">' + esc(motivo || '') + '</textarea></div><div class="banner bad" style="margin:14px 0 0">' + ic('alert') + '<div class="tx"><b>O que acontece</b><ul class="conseq"><li>A nota deixa de valer na SEFAZ ou na prefeitura.</li><li><b>Não dá para desfazer.</b></li><li>Existe um prazo para cancelar; se já passou, fale com o contador.</li></ul></div></div>'
+        : '<p class="hint" style="margin:12px 0 0">Só gerente ou administrador pode cancelar a nota.</p>'),
+    foot: '<button class="btn ghost" data-close>Voltar</button><button class="btn" id="nv">Ver na tela Fiscal</button>' + (proc ? '<button class="btn primary" id="nc">Consultar agora</button>' : podeC ? '<button class="btn danger solid" id="nc">Cancelar a nota</button>' : ''),
+    onMount: function (el, close) {
+      $('#nv', el).onclick = function () { S.f.fis = 'ALL'; S.q.fis = E.rec.numero_sequencial; close(); go('fiscal'); };
+      var b = $('#nc', el); if (!b) return;
+      b.onclick = function () {
+        var j = proc ? '' : $('#nj', el).value.trim();
+        if (!proc && j.length < 15) { $('#nj', el).classList.add('invalid'); $('#nj', el).focus(); return toast('Escreva o motivo com pelo menos 15 letras.', 'bad'); }
+        busy(b, function () {
+          return api(proc ? 'fiscal.consultar' : 'fiscal.cancelar', { id: nota.id_documento, justificativa: j }).then(function (x) {
+            var d = x.documento; upsert('documentos', 'id_documento', d);
+            E.docs = E.docs.map(function (y) { return y.id_documento === d.id_documento ? d : y; });
+            if (d.status === 'PROCESSANDO' || (!proc && d.status === 'AUTORIZADO')) return toast(d.mensagem || 'A nota ainda não foi cancelada. Tente de novo em instantes.', 'bad');
+            close(); desenharEditor(v); toast(proc ? 'Nota: ' + (ST_FIS[d.status] || ['', d.status])[1].toLowerCase() + '.' : 'Nota cancelada.');
+            cancelarOS(v, $('[data-ed="cancelar-os"]', v), j || motivo);
+          });
+        });
+      };
+    }
+  });
 }
 function mudarStatusOS(v, st, btn) {
   busy(btn, function () {
@@ -1958,7 +2023,7 @@ VIEWS.venda = {
         };
         $('#pdesc', v).addEventListener('input', carrinho);
         v.addEventListener('pick', function (e) { if (e.target.dataset.src === 'clientes') PDV.id_cliente = e.detail.id; });
-        $('#plimpa', v).onclick = function () { PDV.itens = []; PDV.desconto = 0; PDV.id_cliente = ''; render(); };
+        $('#plimpa', v).onclick = async function () { if (PDV.itens.length && !await certeza('Limpar a venda?', ['Tudo o que está no carrinho sai da tela.', 'Nada é vendido e o estoque não muda.'], 'Limpar')) return; PDV.itens = []; PDV.desconto = 0; PDV.id_cliente = ''; render(); };
         function receber() {
           if (!PDV.itens.length) return;
           PDV.id_cliente = $('[name=pdv_cli]', v).value;
@@ -2078,7 +2143,10 @@ ACT['cx-mov'] = function (d) {
     body: '<div class="form-grid"><div class="field c3"><label>Valor</label><input class="inp money" id="mv-v" inputmode="decimal" data-mask="money" autofocus></div><div class="field c6"><label>Motivo' + (sang ? ' <span class="req">*</span>' : '') + '</label><input class="inp" id="mv-m" placeholder="' + (sang ? 'Ex.: depósito no banco, pagamento de fornecedor' : 'Ex.: troco extra') + '"></div></div>',
     foot: '<button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="mv-ok">' + ic('check') + 'Confirmar</button>',
     onMount: function (el, close) {
-      $('#mv-ok', el).onclick = function () { busy(this, function () { return api('caixa.movimentar', { tipo: d.t, valor: num($('#mv-v', el).value), motivo: $('#mv-m', el).value }).then(function () { close(); toast(sang ? 'Sangria registrada.' : 'Suprimento registrado.'); return recarregar(); }); }); };
+      $('#mv-ok', el).onclick = function () {
+        var bt = this, val = num($('#mv-v', el).value), tem = num(S.d.caixa_aberto.resumo.esperado_dinheiro);
+        (sang && val > 0 && val <= tem && $('#mv-m', el).value.trim() ? certeza('Retirar ' + brl(val) + ' do caixa?', ['A gaveta passa de ' + brl(tem) + ' para <b>' + brl(tem - val) + '</b>.', 'Não dá para apagar depois. Se errar, lance um suprimento para devolver.'], 'Retirar') : Promise.resolve(true)).then(function (ok) { if (ok) busy(bt, function () { return api('caixa.movimentar', { tipo: d.t, valor: num($('#mv-v', el).value), motivo: $('#mv-m', el).value }).then(function () { close(); toast(sang ? 'Sangria registrada.' : 'Suprimento registrado.'); return recarregar(); }); }); });
+      };
     }
   });
 };
@@ -2102,14 +2170,15 @@ ACT['cx-fechar'] = function () {
       c.addEventListener('input', calc);
       $('#fc-ok', el).onclick = function () {
         if (c.value === '') { c.classList.add('invalid'); return toast('Informe o dinheiro contado.', 'bad'); }
-        busy(this, function () {
+        var bt = this, dif = r2(num(c.value) - rs.esperado_dinheiro);
+        certeza('Fechar o caixa?', ['Dinheiro contado: <b>' + brl(num(c.value)) + '</b>.' + (dif ? ' ' + (dif > 0 ? 'Sobra ' : '<b>Falta</b> ') + brl(Math.abs(dif)) + '.' : ' Confere com o esperado.'), '<b>Um caixa fechado não abre de novo.</b> Para receber depois disso, abra outro.'], 'Fechar caixa').then(function (ok) { if (ok) busy(bt, function () {
           return api('caixa.fechar', { contado_dinheiro: num(c.value), observacao: $('#fc-o', el).value }).then(function (r) {
             close(); toast('Caixa ' + r.caixa.numero + ' fechado.');
             upsert('caixas', 'id_caixa', r.caixa);
             Print.fechamento(r.caixa, r.resumo);
             return recarregar();
           });
-        });
+        }); });
       };
     }
   });
@@ -2239,7 +2308,7 @@ VIEWS.config = {
             prepararImagem(f, x[2], x[3], x[4]).then(function (d) { return enviarImg(x[1], d, lbl); }).catch(function (e) { erro(e); render(); });
           };
         });
-        $$('[data-rm-img]', v).forEach(function (b) { b.onclick = function () { var t = b.dataset.rmImg; confirmar('Remover imagem?', t === 'LOGO' ? 'O sistema volta a mostrar as iniciais.' : 'A tela de login volta ao fundo padrão.', { ok: 'Remover', perigo: true }).then(function (ok) { if (ok) enviarImg(t, '', b); }); }; });
+        $$('[data-rm-img]', v).forEach(function (b) { b.onclick = function () { var t = b.dataset.rmImg; certeza('Remover imagem?', t === 'LOGO' ? ['A logo sai do menu, dos orçamentos, do cupom e dos cartões de mensagem.', 'No lugar aparecem as iniciais da oficina.', 'Para voltar, será preciso enviar a imagem de novo.'] : ['A tela de entrada volta ao fundo padrão.', 'Para voltar, será preciso enviar a imagem de novo.'], 'Remover').then(function (ok) { if (ok) enviarImg(t, '', b); }); }; });
         var cr = $('#creset', v); if (cr) cr.onclick = function () { $('[name=TEMA_COR_SECUNDARIA]', v).value = '#d97706'; $('[name=TEMA_COR_PRIMARIA]', v).value = '#18181b'; $$('input[type=color]', v).forEach(function (c) { c.value = $('#' + c.dataset.sync, v).value; }); };
         var ct = $('#cteste', v); if (ct) ct.onclick = function () { Print.teste(); };
         var dr = $('#dreset', v); if (dr) dr.onclick = function () { confirmar('Restaurar demonstração?', 'Todos os dados criados por você na demonstração serão apagados.', { ok: 'Restaurar', perigo: true }).then(function (ok) { if (ok) { Demo.comecar(); } }); };
@@ -2254,7 +2323,10 @@ VIEWS.config = {
         if (ps) ps.onclick = function () {
           var pf = S.f.perm_pf || 'ATENDENTE', m = {};
           $$('.pchk', v).forEach(function (c) { m[c.dataset.r] = m[c.dataset.r] || {}; m[c.dataset.r][c.dataset.a] = c.checked; });
-          busy(ps, function () { return api('permissoes.salvar', { perfil_id: pf, matriz: m }).then(function (r) { S.d.matrizes[pf] = r.matriz; toast('Permissões de ' + S.d.perfis[pf] + ' salvas.'); }); });
+          var antes = (S.d.matrizes || {})[pf] || {}, tira = 0, da = 0;
+          Object.keys(m).forEach(function (rr) { Object.keys(m[rr]).forEach(function (ac) { var tinha = !!(antes[rr] && antes[rr][ac]); if (tinha && !m[rr][ac]) tira++; if (!tinha && m[rr][ac]) da++; }); });
+          if (!tira && !da) return toast('Nada mudou nas permissões.');
+          certeza('Mudar o que ' + S.d.perfis[pf] + ' pode fazer?', ['Vale na hora para <b>todos</b> com esse perfil.', tira ? 'Perde ' + tira + ' permissão(ões): alguém pode ficar sem conseguir trabalhar.' : '', da ? 'Ganha ' + da + ' permissão(ões): confira se pode ver ou mexer nisso.' : ''], 'Mudar permissões').then(function (ok) { if (ok) busy(ps, function () { return api('permissoes.salvar', { perfil_id: pf, matriz: m }).then(function (r) { S.d.matrizes[pf] = r.matriz; toast('Permissões de ' + S.d.perfis[pf] + ' salvas.'); }); }); });
         };
       }
     };
@@ -2278,7 +2350,12 @@ function formUsuario(u) {
         if (r.senha && (r.senha.length < 8 || !/[A-Za-z]/.test(r.senha) || !/\d/.test(r.senha))) return toast('A senha precisa ter 8+ caracteres, com letras e números.', 'bad');
         if (u) r.id_usuario = u.id_usuario;
         if (eu || dono) { r.perfil_id = u.perfil_id; r.status = 'ATIVO'; }
-        busy(s, function () { return api('usuario.salvar', { usuario: r }).then(function (x) { upsert('usuarios', 'id_usuario', x.usuario); close(); toast('Funcionário salvo.'); render(); recarregar(true).catch(function () { }); if (r.senha) telaConvite(x.usuario.login, r.senha); }); });
+        var avisos = [], desliga = u && u.status === 'ATIVO' && r.status === 'INATIVO';
+        if (desliga) avisos.push(esc(u.nome) + ' perde o acesso na hora, em todos os aparelhos.', 'O que já fez continua guardado. Você pode ativar de novo depois.');
+        else if (u && r.senha) avisos.push('A senha atual de ' + esc(u.nome) + ' para de funcionar.', 'Os aparelhos são desconectados. Para entrar, é preciso usar a senha nova.');
+        if (r.perfil_id === 'ADMIN' && !(u && u.perfil_id === 'ADMIN')) avisos.push('<b>Administrador pode tudo:</b> ver o faturamento, mudar dados, cancelar vendas e tirar o acesso dos outros.');
+        else if (u && r.perfil_id !== u.perfil_id) avisos.push('O perfil muda de ' + esc(S.d.perfis[u.perfil_id]) + ' para ' + esc(S.d.perfis[r.perfil_id]) + ', e o que essa pessoa pode fazer muda na hora.');
+        (avisos.length ? certeza(desliga ? 'Tirar o acesso de ' + u.nome + '?' : 'Tem certeza?', avisos, desliga ? 'Tirar o acesso' : 'Confirmar') : Promise.resolve(true)).then(function (ok) { if (ok) busy(s, function () { return api('usuario.salvar', { usuario: r }).then(function (x) { upsert('usuarios', 'id_usuario', x.usuario); close(); toast('Funcionário salvo.'); render(); recarregar(true).catch(function () { }); if (r.senha) telaConvite(x.usuario.login, r.senha); }); }); });
       };
     }
   });

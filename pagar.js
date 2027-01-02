@@ -119,14 +119,14 @@
         if ((x = $('#cp-edit', el))) x.onclick = function () { close(); formConta(c); };
         if ((x = $('#cp-pagar', el))) x.onclick = function () { close(); ACT['pagar-baixar']({ id: c.id_conta }); };
         if ((x = $('#cp-desf', el))) x.onclick = function () {
-          confirmar('Desfazer pagamento?', 'A conta volta a ficar em aberto.' + (c.id_caixa ? ' Se o caixa daquele dia ainda estiver aberto, o dinheiro volta para ele.' : ''), { ok: 'Desfazer' }).then(function (ok) {
+          certeza('Desfazer pagamento?', ['A conta volta a ficar em aberto.', c.id_caixa ? 'Se o caixa daquele dia ainda estiver aberto, o dinheiro volta para ele.' : ''], 'Desfazer').then(function (ok) {
             if (ok) busy(x, function () { return api('pagar.desfazer', { id: c.id_conta }).then(function (r) { guardar(r.contas); close(); toast(r.aviso || 'Pagamento desfeito.', r.aviso ? 'warn' : 'ok'); render(); }); });
           });
         };
         if ((x = $('#cp-canc', el))) x.onclick = function () {
           var grupo = c.id_grupo && contas().filter(function (y) { return y.id_grupo === c.id_grupo && y.status === 'ABERTA' && String(y.data_vencimento) > String(c.data_vencimento); }).length;
           modal({
-            title: 'Cancelar conta?', body: '<p style="margin:0;color:var(--text-2)">A conta some da lista de contas a pagar. O histórico fica guardado.</p>',
+            title: 'Cancelar conta?', body: '<div class="banner bad" style="margin:0">' + ic('alert') + '<div class="tx"><b>O que acontece</b><ul class="conseq"><li>A conta some das contas a pagar e o app para de avisar o vencimento.</li><li>Cancelar aqui <b>não cancela o boleto</b> nem a dívida com o fornecedor.</li><li>Não dá para desfazer.</li></ul></div></div>',
             foot: '<button class="btn ghost" data-close>Voltar</button>' + (grupo ? '<button class="btn danger" id="cc-todas">Esta e as ' + grupo + ' próximas</button>' : '') + '<button class="btn danger solid" id="cc-uma">Só esta</button>',
             onMount: function (e2, close2) {
               function vai(escopo, b) { busy(b, function () { return api('pagar.cancelar', { id: c.id_conta, escopo: escopo }).then(function (r) { guardar(r.contas); close2(); close(); toast(r.contas.length > 1 ? r.contas.length + ' contas canceladas.' : 'Conta cancelada.'); render(); }); }); }

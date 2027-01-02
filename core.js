@@ -62,7 +62,7 @@ var Core = (function () {
     ANEXOS: 'id_anexo', DOCUMENTOS_FISCAIS: 'id_documento', CAIXA: 'id_caixa', CAIXA_MOVIMENTOS: 'id_movimento', ARQUIVOS: 'id_arquivo', CONTAS_PAGAR: 'id_conta', PROMOCOES: 'id_promocao', MENSAGENS: 'id_mensagem'
   };
 
-  var VERSAO = '2.4'; // mudou? escreva o que mudou em Novidades.gs
+  var VERSAO = '2.5'; // mudou? escreva o que mudou em Novidades.gs
   var PREFIX = {
     CLIENTES: 'CLI', VEICULOS: 'VEI', SERVICOS: 'SRV', PRODUTOS: 'PRD', FORNECEDORES: 'FOR', USUARIOS: 'USR',
     MOVIMENTACOES_ESTOQUE: 'MOV', ORCAMENTOS: 'ORC', ITENS_ORCAMENTO: 'ITO', ORDENS_SERVICO: 'OS',
@@ -738,7 +738,11 @@ var Core = (function () {
       ctx.exige('ORDENS_SERVICO', os.status === 'ENTREGUE' ? 'APROVAR' : 'EXCLUIR');
       if (!str(d.motivo)) throw Erro('Informe o motivo do cancelamento.'); // antes de mexer em estoque e pagamento
       var docOk = store.all('DOCUMENTOS_FISCAIS').filter(function (f) { return f.id_ordem_servico === os.id_ordem_servico && (f.status === 'AUTORIZADO' || f.status === 'PROCESSANDO'); })[0];
-      if (docOk) throw Erro(docOk.status === 'PROCESSANDO' ? 'Há uma nota em processamento. Consulte na tela Fiscal antes de cancelar.' : 'Cancele primeiro o documento fiscal autorizado (' + docOk.modelo + ' nº ' + docOk.numero + ').');
+      if (docOk) {
+        var temNota = Erro(docOk.status === 'PROCESSANDO' ? 'Há uma nota em processamento. Consulte a nota antes de cancelar.' : 'Cancele primeiro a nota fiscal (' + docOk.modelo + ' nº ' + docOk.numero + ').');
+        temNota.codigo = 'NOTA:' + docOk.id_documento; // a tela abre a nota
+        throw temNota;
+      }
       if (os.status === 'ENTREGUE') {
         // estorna estoque e pagamentos
         obterOS(ctx, { id: os.id_ordem_servico }).itens.forEach(function (i) {

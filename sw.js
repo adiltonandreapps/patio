@@ -1,6 +1,6 @@
 /* Pátio - desenvolvido por Adilton Andre. Guarda só as telas do app para abrir rápido.
    Os dados da oficina nunca ficam aqui: vêm sempre do servidor. */
-var VERSAO = 'patio-20270101212510';
+var VERSAO = 'patio-20270101214634';
 var TELAS = ['./', 'estilo.css', 'inter.woff2', 'config.js', 'qrcode.js', 'core.js', 'app.js', 'nota.js', 'pagar.js', 'receber.js', 'mensagens.js', 'instalar.js', 'entrada.js', 'demo.js', 'inicio.js', 'manifest.json', 'icones/icone-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSAO).then(function (c) { return c.addAll(TELAS); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
